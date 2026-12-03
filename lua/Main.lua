@@ -53,14 +53,12 @@ local CLICKS = {
 	baa_cd_minus = UI.OnCdMinus,
 	baa_cd_plus = UI.OnCdPlus,
 	baa_acc_switch = UI.OnAccSwitch,
-	baa_notify_switch = UI.OnNotifySwitch,
 	baa_bl_add = UI.OnBlAdd,
 	baa_bl_remove = UI.OnBlRemove,
 	baa_follow = UI.OnFollow,
 }
 
 local OTHER_REACTIONS = {
-	baa_tip = UI.OnPointing,
 	baa_cd_up = UI.OnCdUp,
 	baa_cd_down = UI.OnCdDown,
 	baa_cd_enter = UI.OnCdEnter,

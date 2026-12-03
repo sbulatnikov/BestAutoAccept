@@ -42,7 +42,8 @@ NOW = 100000
 local Widget = {}
 Widget.__index = function( w, k )
 	if Widget[ k ] then return Widget[ k ] end
-	return function() end
+	if string.match( k, "^%u" ) then return function() end end
+	return nil
 end
 local function NewW( name, parent ) return setmetatable( { name = name, parent = parent, kids = {}, visible = false, text = "", pl = { posX = 0, posY = 0, sizeX = 10, sizeY = 10 } }, Widget ) end
 function Widget.GetName( w ) return w.name end
@@ -65,6 +66,22 @@ function Widget.SetText( w, t ) w.text = t.s end
 function Widget.GetWidgetDesc( w ) return w end
 function Widget.Enable( w, on ) w.enabled = on end
 function Widget.GetInstanceId( w ) return tostring( w ) end
+
+function Widget.PushBack( w, row )
+	w.items = w.items or {}
+	assert( not row.container and not row.destroyed )
+	table.insert( w.items, row ) row.container = w
+end
+function Widget.RemoveAt( w, i )
+	local row = table.remove( w.items, i )
+	assert( row ) row.container = nil return row
+end
+function Widget.MoveElement( w, from, to )
+	assert( from >= 1 and from <= #w.items and to >= 1 and to <= #w.items )
+	table.insert( w.items, to, table.remove( w.items, from ) )
+end
+function Widget.DestroyWidget( w ) assert( not w.container and not w.destroyed ) w.destroyed = true end
+
 mainForm = NewW( "BestAutoAccept" )
 function mainForm.CreateChildByDesc( _, d ) return NewW( d.name, mainForm ) end
 
@@ -147,3 +164,39 @@ ADDON_STATE_LOADED = 3
 RELOADS = {}
 common.GetStateManagedAddons = function() return { { name = "Other", state = 3 }, { name = "ContextUniMessageBox", state = STATE.boxState or 3 } } end
 common.StateReloadManagedAddon = function( n ) RELOADS[ #RELOADS + 1 ] = n print( "  >> reload " .. n ) end
+
+unpack = unpack or table.unpack
+
+-- Детерминированная очередь, независимая от EVENT_SECOND_TIMER.
+local delayed, delayNow = {}, 0
+function common.DelayedCall( ms, fn, ... )
+	assert( ms > 0 )
+	local id = 1
+	while delayed[ id ] do id = id + 1 end -- как в игре: освобождённые ссылки используются повторно
+	delayed[ id ] = { at = delayNow + ms, fn = fn, args = { ... } }
+	return id
+end
+function common.CancelDelayedCall( id )
+	local found = delayed[ id ] ~= nil
+	delayed[ id ] = nil
+	return found
+end
+function AdvanceDelay( ms )
+	local target = delayNow + ms
+	while true do
+		local nextId, at
+		for id, call in pairs( delayed ) do
+			if call.at <= target and ( not at or call.at < at ) then nextId, at = id, call.at end
+		end
+		if not nextId then break end
+		delayNow = at
+		local call = delayed[ nextId ]
+		delayed[ nextId ] = nil
+		call.fn( unpack( call.args ) )
+	end
+	delayNow = target
+end
+function ResetDelay() delayed, delayNow = {}, 0 end
+
+object.IsPlayer = unit.IsPlayer
+unit.IsPlayer = function() error( "deprecated unit.IsPlayer" ) end
