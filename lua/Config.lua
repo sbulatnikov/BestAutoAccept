@@ -49,7 +49,6 @@ local function Defaults()
 		accCd = {},     -- задержка ответа для автопринятий, у которых она есть
 		bl = {},
 		paused = false,
-		toasts = true,  -- показывать уведомления о том, что аддон сделал или не смог сделать
 	}
 	for _, c in ipairs( BAA.CMDS ) do d.cmds[ c.k ] = { on = true, cd = c.cd } end
 	for _, a in ipairs( BAA.ACCS ) do
@@ -95,12 +94,14 @@ function Cfg.Load()
 	for _, a in ipairs( BAA.ACCS ) do
 		if a.cd then c.accCd[ a.k ] = math.max( 0, math.min( BAA.CD_MAX, math.floor( tonumber( c.accCd[ a.k ] ) or a.cd ) ) ) end
 	end
+	c.toasts = nil
 	BAA.cfg = c
 	BAA.DEBUG = ( g.debug == true ) --@debug
 	Cfg.RebuildBlacklist()
 end
 
 function Cfg.Save()
+	if BAA.Act then BAA.Act.CancelDisabled() end
 	local g = ReadSection()
 	g.baa = BAA.cfg
 	g.debug = BAA.DEBUG and true or false --@debug

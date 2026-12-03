@@ -232,7 +232,7 @@ X.textview('StatusPauseText', PL(0, 0, P(62), P(20)), '../Texts/StatusPauseText.
 X.panel('StatusActive', PL(0, 0, P(62), P(20)), back=STATUS_ACTIVE, children=['StatusActiveText.(WidgetTextView).xdb'], transparent=True)
 X.panel('StatusPause', PL(0, 0, P(62), P(20)), back=STATUS_PAUSE, children=['StatusPauseText.(WidgetTextView).xdb'], transparent=True, visible=False)
 X.panel('StatusChip', PL(P(190), P(10), P(62), P(20)), children=['StatusActive.(WidgetPanel).xdb', 'StatusPause.(WidgetPanel).xdb'],
-        transparent=True, pointing='baa_tip')
+        transparent=True, pointing=None)
 
 
 def hdr_button(name, x, icon_href, reaction, variants=('n',)):
@@ -245,7 +245,7 @@ def hdr_button(name, x, icon_href, reaction, variants=('n',)):
         elif v == 'pau':
             vs.append({'normal': HB['pau'], 'hover': HB['pauH'], 'pressed': HB['pauH'], 'reaction': reaction})
     icon_panel(name + 'Icon', (P(28) - P(16)) // 2, (P(28) - P(16)) // 2, P(16), icon_href)
-    return X.button(name, PL(P(x), P(6), P(28), P(28)), vs, children=[name + 'Icon.(WidgetPanel).xdb'], force_pointing='baa_tip')
+    return X.button(name, PL(P(x), P(6), P(28), P(28)), vs, children=[name + 'Icon.(WidgetPanel).xdb'], force_pointing=None)
 
 
 hdr_button('HdrGear', 262, 'Textures/Gear.Stretch.(WidgetLayerSimpleTexture).xdb', 'baa_gear', ('n', 'act'))
@@ -264,7 +264,7 @@ def Y(v):
 
 
 F('SectTitle', F_SECT, GOLD)
-tv('WhoTitle', P(12), Y(52), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing='baa_tip')
+tv('WhoTitle', P(12), Y(52), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
 
 F('Seg.On', F_BTN, '#FFFFFF', 'center', tag='button_label')
 F('Seg.Off', F_BTN, TXT2, 'center', tag='button_label')
@@ -281,13 +281,13 @@ for i, (nm, label) in enumerate((('SegAll', 'Все'), ('SegFriends', 'Друз�
          'fmt': '../Texts/Seg.On.txt', 'fmt_dis': '../Texts/Seg.Dis.txt', 'reaction': 'baa_seg'},
     ]
     x = 12 + i * 114
-    seg_children.append(X.button(nm, PL(P(x), Y(80), P(108), P(28)), vs, force_pointing='baa_tip'))
+    seg_children.append(X.button(nm, PL(P(x), Y(80), P(108), P(28)), vs, force_pointing=None))
 
 X.panel('Line1', PL(P(12), Y(121), P(336), 1), back=LINE_TEX, transparent=True)
 X.panel('Line2', PL(P(12), Y(325), P(336), 1), back=LINE_TEX, transparent=True)
-tv('CmdTitle', P(12), Y(134), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing='baa_tip')
-X.panel('CdHead', PL(P(298), Y(136), P(16), P(16)), back=CLOCK_IC, pointing='baa_tip')
-tv('AccTitle', P(12), Y(338), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing='baa_tip')
+tv('CmdTitle', P(12), Y(134), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
+X.panel('CdHead', PL(P(298), Y(136), P(16), P(16)), back=CLOCK_IC, pointing=None)
+tv('AccTitle', P(12), Y(338), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
 
 # строки команд (общие файлы детей, строки отличаются только Y)
 RH = P(30)
@@ -297,8 +297,8 @@ F('CdUnit', F_SMALL, TXT_OFF, 'left')
 F('CdEdit', F_BODY, TXT, 'left')
 X.textview('CmdCode', PL(0, 0, P(34), P(20)), '../Texts/CmdCode.txt')
 X.panel('CmdChip', PL(P(12), (RH - P(20)) // 2, P(34), P(20)), back=CHIP_ON, children=['CmdCode.(WidgetTextView).xdb'],
-        pointing='baa_tip')
-tv('CmdName', P(56), 0, P(154), RH, '../Texts/RowName.txt', transparent=False, pointing='baa_tip')
+        pointing=None)
+tv('CmdName', P(56), 0, P(154), RH, '../Texts/RowName.txt', transparent=False, pointing=None)
 sw_vars = [
     {'normal': SW['off'], 'hover': SW['offH'], 'pressed': SW['offH'], 'reaction': 'baa_cmd_switch', 'push': 0},
     {'normal': SW['on'], 'hover': SW['onH'], 'pressed': SW['onH'], 'reaction': 'baa_cmd_switch', 'push': 0},
@@ -319,7 +319,7 @@ X.panel('CdFocus', PL(0, 0, BW, BH), back=FIELD_FOCUS, transparent=True, visible
 X.panel('CdBox', PL(P(264), (RH - BH) // 2, BW, BH), back=FIELD,
         children=['CdFocus.(WidgetPanel).xdb', 'CdMinus.(WidgetButton).xdb', 'CdSep1.(WidgetPanel).xdb', 'CdEdit.(WidgetEditLine).xdb',
                   'CdUnit.(WidgetTextView).xdb', 'CdSep2.(WidgetPanel).xdb', 'CdPlus.(WidgetButton).xdb'],
-        wheel=('baa_cd_up', 'baa_cd_down'), pointing='baa_tip')
+        wheel=('baa_cd_up', 'baa_cd_down'), pointing=None)
 cmd_rows = []
 for i in range(5):
     cmd_rows.append(X.panel('CmdRow%d' % (i + 1), PL(0, Y(162 + 30 * i), WW, RH),
@@ -329,17 +329,17 @@ for i in range(5):
 # строки автопринятия
 AH = P(28)
 X.panel('AccIcon', PL(P(12), (AH - P(16)) // 2, P(16), P(16)), back='Textures/Acc_group_On.Stretch.(WidgetLayerSimpleTexture).xdb',
-        pointing='baa_tip')
-tv('AccName', P(38), 0, P(260), AH, '../Texts/RowName.txt', transparent=False, pointing='baa_tip')
+        pointing=None)
+tv('AccName', P(38), 0, P(260), AH, '../Texts/RowName.txt', transparent=False, pointing=None)
 acc_sw = [dict(v, reaction='baa_acc_switch') for v in sw_vars]
 X.button('AccSwitch', PL(WW - P(12) - 40, (AH - 20) // 2, 40, 20), acc_sw)
 # строка с задержкой ответа (проверка готовности): то же поле, что у команд, слева от переключателя
 ACC_CD_X = WW - P(12) - 40 - P(10) - BW
-tv('AccName', P(38), 0, ACC_CD_X - P(38) - P(6), AH, '../Texts/RowName.txt', transparent=False, pointing='baa_tip', fname='AccNameCd')
+tv('AccName', P(38), 0, ACC_CD_X - P(38) - P(6), AH, '../Texts/RowName.txt', transparent=False, pointing=None, fname='AccNameCd')
 X.panel('CdBox', PL(ACC_CD_X, (AH - BH) // 2, BW, BH), back=FIELD,
         children=['CdFocus.(WidgetPanel).xdb', 'CdMinus.(WidgetButton).xdb', 'CdSep1.(WidgetPanel).xdb', 'CdEdit.(WidgetEditLine).xdb',
                   'CdUnit.(WidgetTextView).xdb', 'CdSep2.(WidgetPanel).xdb', 'CdPlus.(WidgetButton).xdb'],
-        wheel=('baa_cd_up', 'baa_cd_down'), pointing='baa_tip', fname='AccCdBox')
+        wheel=('baa_cd_up', 'baa_cd_down'), pointing=None, fname='AccCdBox')
 ACC_WITH_CD = {5}
 acc_rows = []
 for i in range(len(ACC_KEYS)):
@@ -360,7 +360,7 @@ F('BlHint', F_BODY, '#6E6575')
 F('AddBtn', F_BTN, '#FFFFFF', 'center', tag='button_label')
 F('BlEmpty', F_BODY, '#6E6575', 'center')
 F('BlRowName', F_BODY, TXT)
-tv('BlTitle', P(12), Y(52), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing='baa_tip')
+tv('BlTitle', P(12), Y(52), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
 tv('BlCount', P(160), Y(52), P(188), P(20), '../Texts/BlCount.txt')
 IW, IH = P(232), P(30)
 X.panel('BlInputErr', PL(0, 0, IW, IH), back=FIELD_ERR, transparent=True, visible=False)
@@ -397,25 +397,12 @@ X.button('BlRemove', PL(ROWW - P(28), (BRH - P(24)) // 2, P(24), P(24)),
 X.panel('BlRow', PL(0, 0, ROWW, BRH), children=['BlRowIcon.(WidgetPanel).xdb', 'BlRowName.(WidgetTextView).xdb', 'BlRemove.(WidgetButton).xdb'],
         pick_children=True, visible=False)
 
-# уведомления: один переключатель под чёрным списком
-X.panel('Line3', PL(P(12), Y(501), P(336), 1), back=LINE_TEX, transparent=True)
-tv('NotifyName', P(12), 0, P(260), AH, '../Texts/RowName.txt', transparent=False, pointing='baa_tip')
-X.button('NotifySwitch', PL(WW - P(12) - 40, (AH - 20) // 2, 40, 20), [dict(v, reaction='baa_notify_switch') for v in sw_vars])
-X.panel('NotifyRow', PL(0, Y(506), WW, AH), children=['NotifyName.(WidgetTextView).xdb', 'NotifySwitch.(WidgetButton).xdb'],
-        pick_children=True)
+tv('BlErrorText', P(12), Y(506), P(336), AH, '../Texts/RowName.txt')
 
 X.panel('SettingsPage', PL(0, P(HDR), WW, WH - P(HDR)),
         children=['BlTitle.(WidgetTextView).xdb', 'BlCount.(WidgetTextView).xdb', 'BlInput.(WidgetPanel).xdb', 'BlAdd.(WidgetButton).xdb',
-                  'BlBox.(WidgetPanel).xdb', 'BlRow.(WidgetPanel).xdb', 'Line3.(WidgetPanel).xdb', 'NotifyRow.(WidgetPanel).xdb'],
+                  'BlBox.(WidgetPanel).xdb', 'BlRow.(WidgetPanel).xdb', 'BlErrorText.(WidgetTextView).xdb'],
         pick_children=True, visible=False)
-
-# --- подсказка
-F('TipText', F_SMALL, TXT, 'left', aligny='top')
-X.panel('TipBack', PL(0, 0, None, None, 'WIDGET_ALIGN_BOTH', 'WIDGET_ALIGN_BOTH'), back=TIP_FRAME, transparent=True)
-X.panel('TipBackWarn', PL(0, 0, None, None, 'WIDGET_ALIGN_BOTH', 'WIDGET_ALIGN_BOTH'), back=TIP_WARN, transparent=True, visible=False)
-X.textview('TipText', PL(10, 7, None, None, 'WIDGET_ALIGN_BOTH', 'WIDGET_ALIGN_BOTH', hx=10, hy=5), '../Texts/TipText.txt', multiline=True)
-X.panel('Tooltip', PL(0, 0, 300, 40), children=['TipBack.(WidgetPanel).xdb', 'TipBackWarn.(WidgetPanel).xdb', 'TipText.(WidgetTextView).xdb'],
-        transparent=True, visible=False, priority=990)
 
 X.panel('BAAWindow', PL(440, 80, WW, WH), back=WIN_FRAME,
         children=['Header.(WidgetPanel).xdb', 'HeaderLine.(WidgetPanel).xdb', 'MainPage.(WidgetPanel).xdb',
@@ -424,18 +411,6 @@ X.panel('BAAWindow', PL(440, 80, WW, WH), back=WIN_FRAME,
 # --- уведомления
 TW, TH = P(380), P(36)
 F('ToastText', F_BODY, '#DCD4E2')
-X.textview('ToastCode', PL(0, 0, P(34), P(22)), '../Texts/CmdCode.txt')
-X.panel('ToastChip', PL(P(6), (TH - P(22)) // 2, P(34), P(22)), back=CHIP_ON, children=['ToastCode.(WidgetTextView).xdb'], transparent=True)
-X.panel('ToastIconImg', PL((P(34) - P(16)) // 2, (P(22) - P(16)) // 2, P(16), P(16)),
-        back='Textures/Acc_group_Toast.Stretch.(WidgetLayerSimpleTexture).xdb', transparent=True)
-X.panel('ToastIcon', PL(P(6), (TH - P(22)) // 2, P(34), P(22)), back=CHIP_ICON, children=['ToastIconImg.(WidgetPanel).xdb'],
-        transparent=True, visible=False)
-tv('ToastText', P(50), 0, TW - P(50) - P(12), TH, '../Texts/ToastText.txt')
-toasts = []
-for i in range(3):
-    toasts.append(X.panel('Toast%d' % (i + 1), PL(0, P(120 + 42 * i), TW, TH, 'WIDGET_ALIGN_CENTER'), back=TOAST_FRAME,
-                          children=['ToastChip.(WidgetPanel).xdb', 'ToastIcon.(WidgetPanel).xdb', 'ToastText.(WidgetTextView).xdb'],
-                          transparent=True, visible=False, priority=950))
 # предложение «Следовать за …» (SelectTarget работает только по клику)
 fol_t = X.text_file('FollowButton', 'Следовать')
 X.button('FollowButton', PL(TW - P(6) - P(96), (P(44) - P(30)) // 2, P(96), P(30)),
@@ -444,8 +419,7 @@ tv('FollowText', P(12), 0, TW - P(12) - P(96) - P(14), P(44), '../Texts/ToastTex
 X.panel('FollowPrompt', PL(0, P(120 + 42 * 3), TW, P(44), 'WIDGET_ALIGN_CENTER'), back=TOAST_FRAME,
         children=['FollowText.(WidgetTextView).xdb', 'FollowButton.(WidgetButton).xdb'], pick_children=True, visible=False, priority=951)
 
-X.form('BestAutoAccept', ['BAAWindow.(WidgetPanel).xdb', 'BAAHost.(WidgetPanel).xdb'] + toasts +
-       ['FollowPrompt.(WidgetPanel).xdb', 'Tooltip.(WidgetPanel).xdb'])
+X.form('BestAutoAccept', ['BAAWindow.(WidgetPanel).xdb', 'BAAHost.(WidgetPanel).xdb', 'FollowPrompt.(WidgetPanel).xdb'])
 
 # --- описание аддона
 X.text_file('AddonName', 'BestAutoAccept')

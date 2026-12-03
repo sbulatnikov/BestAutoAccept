@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 -- BestAutoAccept / UI.lua
--- Кнопка, окно настроек, чёрный список, подсказки, уведомления.
+-- Кнопка, окно настроек, чёрный список и подтверждение следования.
 --------------------------------------------------------------------------------
 BAA.UI = {}
 local UI = BAA.UI
@@ -75,24 +75,10 @@ function UI.Init()
 	ui.blRow = W( "BlRow" )
 	ui.blEmpty = W( "BlEmpty" )
 	ui.blCount = W( "BlCount" )
-	ui.notifySwitch = W( "NotifySwitch" )
-	SetText( W( "NotifyName" ), "Показывать уведомления" )
-	ui.tip = W( "Tooltip" )
-	ui.tipText = W( "TipText" )
-	ui.tipBack = W( "TipBack" )
-	ui.tipWarn = W( "TipBackWarn" )
-	ui.toasts = {}
-	for i = 1, 3 do
-		local t = W( "Toast" .. i )
-		ui.toasts[ i ] = { w = t, chip = Child( t, "ToastChip" ), icon = Child( t, "ToastIcon" ), text = Child( t, "ToastText" ) }
-		ui.toasts[ i ].code = Child( ui.toasts[ i ].chip, "ToastCode" )
-		ui.toasts[ i ].img = Child( ui.toasts[ i ].icon, "ToastIconImg" )
-	end
 	ui.follow = W( "FollowPrompt" )
 	ui.followText = W( "FollowText" )
 	Show( ui.window, false )
 	Show( ui.blRow, false )
-	Show( ui.tip, false )
 end
 
 --------------------------------------------------------------------------------
@@ -140,23 +126,51 @@ local function RenderButton()
 	Show( ui.ring, ui.window and ui.window:IsVisible() )
 end
 
+
+-- rows хранит фактический порядок контейнера; позиции API начинаются с 1.
+local function SyncRows( list, rows, keys, create )
+	local wanted = {}
+	for _, key in ipairs( keys ) do wanted[ key ] = true end
+	for i = #rows, 1, -1 do
+		if not wanted[ rows[ i ].key ] then
+			list:RemoveAt( i )
+			rows[ i ].widget:DestroyWidget()
+			table.remove( rows, i )
+		end
+	end
+	for i, key in ipairs( keys ) do
+		local pos
+		for j = i, #rows do if rows[ j ].key == key then pos = j break end end
+		if not pos then
+			local row = create( key )
+			list:PushBack( row )
+			rows[ #rows + 1 ] = { key = key, widget = row }
+			pos = #rows
+		end
+		if pos ~= i then
+			list:MoveElement( pos, i )
+			table.insert( rows, i, table.remove( rows, pos ) )
+		end
+	end
+end
+
 local function RenderBlacklist()
 	local bl = BAA.cfg.bl
 	SetText( ui.blCount, #bl > 0 and Plural( #bl ) or "" )
 	Show( ui.blEmpty, #bl == 0 )
 	if not blDirty or not ui.blList or not ui.blRow then return end
 	blDirty = false
-	ui.blList:RemoveItems()
-	for _, row in ipairs( ui.blRows or {} ) do row:DestroyWidget() end
-	ui.blRows = {}
-	local desc = ui.blRow:GetWidgetDesc()
-	for i, name in ipairs( bl ) do
-		local row = mainForm:CreateChildByDesc( desc )
+	ui.blRows = ui.blRows or {}
+	local keys = {}
+	for i, name in ipairs( bl ) do keys[ i ] = BAA.Lower( name ) end
+	SyncRows( ui.blList, ui.blRows, keys, function()
+		return mainForm:CreateChildByDesc( ui.blRow:GetWidgetDesc() )
+	end )
+	for i, entry in ipairs( ui.blRows ) do
+		local row = entry.widget
 		row:SetName( "BlRow" .. i )
-		Child( row, "BlRowName" ):SetVal( "value", WS( name ) )
-		row:Show( true )
-		ui.blList:PushBack( row )
-		ui.blRows[ #ui.blRows + 1 ] = row
+		SetText( Child( row, "BlRowName" ), bl[ i ] )
+		Show( row, true )
 	end
 end
 
@@ -222,7 +236,6 @@ function UI.Render()
 
 	if settings then
 		RenderBlacklist()
-		SetVariant( ui.notifySwitch, cfg.toasts and 1 or 0 )
 	end
 end
 
@@ -233,7 +246,6 @@ end
 
 function UI.ShowWindow( on )
 	Show( ui.window, on )
-	if not on then UI.HideTip() end
 	UI.Render()
 end
 
@@ -244,18 +256,6 @@ end
 --------------------------------------------------------------------------------
 -- Подсказки
 --------------------------------------------------------------------------------
-local tipLeft = 0
-local TIP_W = 300
-
-local function SegTip( key )
-	local r = BAA.cfg.react
-	if blocked and blocked.key == key then return "Нельзя снять последний вариант. Чтобы реагировать на всех, включите «Все»", true end
-	if key == "all" then return "Реагировать на любого игрока" end
-	if r.all then return "Выключите «Все», чтобы выбрать только друзей или согильдейцев" end
-	if key == "friends" then return "Реагировать на игроков из списка друзей" end
-	return "Реагировать на членов вашей гильдии"
-end
-
 local function RowIndex( w, prefix )
 	local p = w
 	for _ = 1, 3 do
@@ -267,159 +267,35 @@ local function RowIndex( w, prefix )
 	return nil
 end
 
-local function TipFor( w )
-	local name = w:GetName()
-	local cfg = BAA.cfg
-	if SEG_KEYS[ name ] then return SegTip( SEG_KEYS[ name ] ) end
-	if name == "WhoTitle" then return "Команды и автопринятие срабатывают только для выбранных игроков. Чёрный список действует всегда" end
-	if name == "CmdTitle" then return "Игрок пишет вам в личку короткую команду — аддон выполняет её" end
-	if name == "AccTitle" then return "Что принимать сразу, без окна с вопросом" end
-	if name == "CdHead" then return "Задержка в секундах: команда выполняется через N секунд после сообщения. 0 — сразу" end
-	if name == "BlTitle" then return "На этих персонажей аддон не реагирует: ни на команды в личке, ни на приглашения. Действует поверх «На кого реагируем»" end
-	if name == "StatusChip" then return cfg.paused and "Пауза — ничего не срабатывает" or "Аддон работает по настройкам" end
-	if name == "HdrGear" then
-		return UI.view == "settings" and "Вернуться к основным настройкам" or "Настройки: чёрный список и уведомления. Все настройки аддона общие для всех персонажей"
-	end
-	if name == "HdrPause" then
-		return cfg.paused and "Снять паузу — всё снова работает по настройкам" or "Пауза: временно отключить все команды и автопринятие. Настройки не меняются"
-	end
-	if name == "HdrClose" then return "Закрыть окно" end
-	if name == "NotifyName" then
-		return cfg.toasts and "Аддон показывает, что он сделал: пригласил, принял приглашение, не смог выполнить команду"
-			or "Уведомления выключены: аддон работает молча. Кнопка «Следовать» на команду «>>» появляется всегда"
-	end
-	if name == "CmdName" or name == "CmdChip" then
-		local i = RowIndex( w, "CmdRow" )
-		return i and BAA.CMDS[ i ] and BAA.CMDS[ i ].tip
-	end
-	if name == "CdBox" and RowIndex( w, "AccRow" ) then
-		local a = BAA.ACCS[ RowIndex( w, "AccRow" ) ]
-		if not a or not a.cd then return nil end
-		if not cfg.acc[ a.k ] then return "Автопринятие выключено — включите его, чтобы задать задержку" end
-		local cd = cfg.accCd[ a.k ]
-		if cd == 0 then return "Без задержки: отвечаю «готов» сразу" end
-		return "Отвечаю «готов» через " .. cd .. " с после начала проверки. Колесо мыши или -/+ меняют на 5 с"
-	end
-	if name == "CdBox" then
-		local i = RowIndex( w, "CmdRow" )
-		local st = i and cfg.cmds[ BAA.CMDS[ i ].k ]
-		if not st then return nil end
-		if not st.on then return "Команда выключена — включите её, чтобы задать задержку" end
-		if st.cd == 0 then return "Без задержки: команда выполняется сразу" end
-		return "Команда выполняется через " .. st.cd .. " с после сообщения. Колесо мыши или -/+ меняют на 5 с"
-	end
-	if name == "AccName" or name == "AccIcon" then
-		local i = RowIndex( w, "AccRow" )
-		return i and BAA.ACCS[ i ] and BAA.ACCS[ i ].tip
-	end
-	return nil
-end
-
-function UI.ShowTip( anchor, text, warn, seconds )
-	if not ui.tip or not anchor or not text then return end
-	local rect = anchor:GetRealRect()
-	-- Ожидаем: у скрытого виджета может не быть размеров — подсказку не показываем
-	if type( rect ) ~= "table" then return end
-	local lines = math.max( 1, math.ceil( BAA.CharLen( text ) / 36 ) )
-	local h = lines * 18 + 14
-	local pl = ui.tip:GetPlacementPlain()
-	pl.alignX = WIDGET_ALIGN_LOW_ABS
-	pl.alignY = WIDGET_ALIGN_LOW_ABS
-	pl.posX = math.floor( rect.x1 )
-	pl.posY = math.floor( rect.y2 + 6 )
-	pl.sizeX = TIP_W
-	pl.sizeY = h
-	ui.tip:SetPlacementPlain( pl )
-	SetText( ui.tipText, text )
-	Show( ui.tipBack, not warn )
-	Show( ui.tipWarn, warn and true or false )
-	Show( ui.tip, true )
-	tipLeft = seconds or 6
-end
-
-function UI.HideTip()
-	Show( ui.tip, false )
-	tipLeft = 0
-end
-
-function UI.OnPointing( params )
-	local w = params and params.widget
-	if not w then return end
-	if params.active == false then UI.HideTip() return end
-	local text, warn = TipFor( w )
-	if text then UI.ShowTip( w, text, warn ) else UI.HideTip() end
-end
-
---------------------------------------------------------------------------------
--- Уведомления
---------------------------------------------------------------------------------
-local toastData = {}   -- новые сверху: { code | icon, text, left }
-
-local function RenderToasts()
-	for i = 1, 3 do
-		local t, d = ui.toasts[ i ], toastData[ i ]
-		if d then
-			Show( t.chip, d.code ~= nil )
-			Show( t.icon, d.code == nil )
-			if d.code then SetText( t.code, d.code ) else SetTex( t.img, "ACC_" .. ( d.icon or "GROUP" ) .. "_TOAST" ) end
-			SetText( t.text, d.text )
-			Show( t.w, true )
-		else
-			Show( t.w, false )
-		end
-	end
-end
-
--- Уведомления можно выключить в настройках: аддон делает всё то же самое, только молча.
--- Предложение «Следовать за …?» — не уведомление, а кнопка действия: оно показывается всегда.
-function UI.Toast( d )
-	if not BAA.cfg.toasts then return end
-	d.left = BAA.TOAST_TIME
-	table.insert( toastData, 1, d )
-	while #toastData > 3 do table.remove( toastData ) end
-	RenderToasts()
-end
-
-local followId, followLeft = nil, 0
+local followId, followCall = nil, nil
 
 function UI.FollowPrompt( name, id )
 	followId = id
-	followLeft = 15
+	if followCall then common.CancelDelayedCall( followCall ) followCall = nil end
+	followCall = common.DelayedCall( 15000, function()
+		followCall, followId = nil, nil
+		Show( ui.follow, false )
+	end )
 	SetText( ui.followText, "Следовать за " .. name .. "?" )
 	Show( ui.follow, true )
 end
 
 function UI.OnFollow()
+	if followCall then common.CancelDelayedCall( followCall ) followCall = nil end
 	Show( ui.follow, false )
 	local id = followId
 	followId = nil
 	if not id then return end
 	-- Ожидаем: пока игрок думал, тот мог уйти из видимости
-	if not object.IsExist( id ) then return UI.Toast( { code = ">>", text = "Игрок уже не рядом" } ) end
+	if not object.IsExist( id ) then return end
 	avatar.SelectTarget( id )  -- по клику SelectTarget разрешён
 	avatar.SetFollowTarget( true )
-	UI.Toast( { code = ">>", text = "Следую за " .. S( object.GetName( id ) ) } )
 end
 
 --------------------------------------------------------------------------------
 -- Таймер
 --------------------------------------------------------------------------------
 function UI.OnSecond()
-	local changed = false
-	for i = #toastData, 1, -1 do
-		local d = toastData[ i ]
-		d.left = d.left - 1
-		if d.left <= 0 then table.remove( toastData, i ) changed = true end
-	end
-	if changed then RenderToasts() end
-	if followLeft > 0 then
-		followLeft = followLeft - 1
-		if followLeft <= 0 then Show( ui.follow, false ) followId = nil end
-	end
-	if tipLeft > 0 then
-		tipLeft = tipLeft - 1
-		if tipLeft <= 0 then UI.HideTip() end
-	end
 	if blocked then
 		blocked.left = blocked.left - 1
 		if blocked.left <= 0 then blocked = nil UI.Render() end
@@ -448,7 +324,6 @@ function UI.OnSeg( params )
 		if r[ key ] and not r[ other ] then
 			blocked = { key = key, left = 3 }
 			UI.Render()
-			UI.ShowTip( ui.segs[ key ], SegTip( key ), true, 3 )
 			return
 		end
 		r[ key ] = not r[ key ]
@@ -557,20 +432,9 @@ function UI.OnAccSwitch( params )
 	UI.Changed()
 end
 
-function UI.OnNotifySwitch()
-	BAA.cfg.toasts = not BAA.cfg.toasts
-	-- выключили — убираем и те уведомления, что уже на экране
-	if not BAA.cfg.toasts then
-		toastData = {}
-		RenderToasts()
-	end
-	UI.Changed()
-end
-
 function UI.OnGear()
 	UI.view = UI.view == "settings" and "main" or "settings"
 	if UI.view == "settings" then blDirty = true end
-	UI.HideTip()
 	UI.Render()
 end
 
@@ -588,6 +452,7 @@ end
 
 function UI.OnBlChanged()
 	Show( ui.blErr, false )
+	SetText( W( "BlErrorText" ), "" )
 	BlUpdateHint()
 end
 
@@ -597,13 +462,13 @@ function UI.OnBlAdd()
 	local err = BAA.Cfg.BlacklistAdd( text )
 	if err then
 		Show( ui.blErr, true )
-		UI.ShowTip( W( "BlInput" ), err, true, 3 )
+		SetText( W( "BlErrorText" ), err )
 		return
 	end
 	Show( ui.blErr, false )
+	SetText( W( "BlErrorText" ), "" )
 	ui.blEdit:SetText( WS( "" ) )
 	BlUpdateHint()
-	UI.HideTip()
 	blDirty = true
 	UI.Render()
 end
@@ -611,6 +476,7 @@ end
 function UI.OnBlEsc()
 	ui.blEdit:SetText( WS( "" ) )
 	Show( ui.blErr, false )
+	SetText( W( "BlErrorText" ), "" )
 	BlUpdateHint()
 	ui.blEdit:SetFocus( false )
 end

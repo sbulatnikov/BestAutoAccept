@@ -9,7 +9,7 @@ for _, f in ipairs( { "LibDnD", "Util", "Config", "Filter", "Probe", "Actions", 
 	if fh then fh:close() dofile( L .. f .. ".lua" ) end
 end
 
-local function ev( name, p ) print( "EVENT " .. name ) EVENTS[ name ]( p or {} ) end
+local function ev( name, p ) if name == "EVENT_SECOND_TIMER" then AdvanceDelay( 1000 ) end print( "EVENT " .. name ) EVENTS[ name ]( p or {} ) end
 local function click( r, w, extra )
 	print( "CLICK " .. r .. " " .. ( w and w.name or "" ) )
 	local p = { widget = w, sender = w and w.name, active = true }
@@ -66,9 +66,6 @@ assert( BAA.cfg.acc.vehicle == false )
 assert( W( "BAAButton" ).variant == 1 )
 click( "baa_acc_switch", BAA.Child( W( "AccRow3" ), "AccSwitch" ) )
 -- подсказки
-REACTIONS.baa_tip( { widget = BAA.Child( W( "CmdRow2" ), "CmdName" ), active = true } )
-assert( W( "Tooltip" ).visible and W( "TipText" ).val:find( "лидерство" ) )
-REACTIONS.baa_tip( { widget = W( "SegFriends" ), active = false } )
 assert( not W( "Tooltip" ).visible )
 -- чёрный список
 click( "baa_gear", W( "HdrGear" ) )
@@ -86,6 +83,15 @@ local rowW = { name = "BlRemove", GetParent = function() return { GetName = func
 REACTIONS.baa_bl_remove( { widget = rowW, active = true } )
 assert( #BAA.cfg.bl == 1 and BAA.cfg.bl[ 1 ] == "Борогрим" )
 assert( CONFIG.BestAutoAccept.baa.bl[ 1 ] == "Борогрим" )
+-- Добавление в начало двигает существующие виджеты, удаление уничтожает только свой.
+local list = W( "BlList" )
+local kept = list.items[ 1 ]
+ed.text = "Злобоглаз"; click( "baa_bl_add", W( "BlAdd" ) )
+assert( list.items[ 2 ] == kept and not kept.destroyed )
+local removed = list.items[ 1 ]
+REACTIONS.baa_bl_remove( { widget = rowW, active = true } )
+assert( list.items[ 1 ] == kept and removed.destroyed and not kept.destroyed )
+
 click( "baa_gear", W( "HdrGear" ) )
 
 click( "baa_main_rc", W( "BAAButton" ) ) assert( BAA.cfg.paused and W( "BAAButton" ).variant == 3 )
@@ -155,7 +161,6 @@ local e7 = BAA.Child( box6, "CdEdit" )
 REACTIONS.baa_cd_focus( { widget = e7, active = true } ); e7.text = "99"; REACTIONS.baa_cd_enter( { widget = e7 } )
 assert( BAA.cfg.accCd.ready == 30 and e7.text == "30", e7.text )
 REACTIONS.baa_cd_down( { widget = box6 } ) assert( BAA.cfg.accCd.ready == 25 )
-REACTIONS.baa_tip( { widget = box6, active = true } ) assert( W( "TipText" ).val:find( "через 25" ), W( "TipText" ).val )
 BAA.cfg.accCd.ready = 0
 local n = #CALLS
 check( 30000 ); ev( "EVENT_READY_CHECK_STARTED", { initiatorId = MEMBERS[ 3 ].uniqueId } )   -- друг, сразу
@@ -186,48 +191,17 @@ assert( #CALLS == n + 3 )
 click( "baa_cd_plus", BAA.Child( box6, "CdPlus" ) ) assert( BAA.cfg.accCd.ready == 0, "поле меняется у выключенного" )
 click( "baa_acc_switch", BAA.Child( row6, "AccSwitch" ) )
 assert( CONFIG.BestAutoAccept.baa.accCd.ready == 0 and CONFIG.BestAutoAccept.baa.acc.ready == true )
-ev( "EVENT_SECOND_TIMER" ) assert( #RELOADS == 3, #RELOADS )   -- по одной на каждый ответ аддона
+ev( "EVENT_SECOND_TIMER" ) assert( #RELOADS == 1, #RELOADS )   -- новая проверка отменяет закрытие окна предыдущей
 STATE.boxState = 2; BAA.cfg.accCd.ready = 0; check( 30000 ); ev( "EVENT_READY_CHECK_STARTED", { initiatorId = MEMBERS[ 2 ].uniqueId } )
-ev( "EVENT_SECOND_TIMER" ) assert( #RELOADS == 3, "перезагрузил незагруженный аддон" )
-print( "\n=== уведомления можно выключить ===" )
-local function res() ev( "EVENT_RESURRECT_REQUESTED", { resurrecterName = WS( "Арагорн" ), unitId = { o = "Арагорн" } } ) end
-assert( BAA.cfg.toasts == true, "по умолчанию уведомления включены" )
-n = #CALLS
-res()
-assert( #CALLS == n + 1 and W( "Toast1" ).visible, "включено: действие и уведомление" )
-click( "baa_gear", W( "HdrGear" ) )
-assert( W( "NotifySwitch" ).variant == 1 )
-REACTIONS.baa_tip( { widget = W( "NotifyName" ), active = true } ) assert( W( "TipText" ).val:find( "показывает" ), W( "TipText" ).val )
-click( "baa_notify_switch", W( "NotifySwitch" ) )
-assert( BAA.cfg.toasts == false and CONFIG.BestAutoAccept.baa.toasts == false, "настройка не сохранена" )
-assert( W( "NotifySwitch" ).variant == 0 )
-assert( not W( "Toast1" ).visible, "уведомление на экране не убрано при выключении" )
-REACTIONS.baa_tip( { widget = W( "NotifyName" ), active = true } ) assert( W( "TipText" ).val:find( "молча" ), W( "TipText" ).val )
-res()
-assert( #CALLS == n + 2, "выключено: действие должно выполняться" )
-assert( not W( "Toast1" ).visible, "выключено: уведомления быть не должно" )
--- отказ тоже молча
-STATE.kind = "none"; STATE.members = { "Я" }; NOW = NOW + 60000
-whisper( "Арагорн", "!!" )
-assert( not W( "Toast1" ).visible, "выключено: отказ тоже без уведомления" )
--- кнопка «Следовать» — не уведомление, появляется всегда
-W( "FollowPrompt" ).visible = false
-STATE.units = { { o = "Арагорн" } }; NOW = NOW + 60000
-whisper( "Арагорн", ">>", { senderId = { o = "Арагорн" } } )
-assert( W( "FollowPrompt" ).visible, "выключено: кнопка «Следовать» должна появиться" )
-click( "baa_follow", W( "FollowButton" ) )
-assert( not W( "Toast1" ).visible )
--- у прежних настроек без этого поля уведомления включены
-CONFIG.BestAutoAccept.baa.toasts = nil
+ev( "EVENT_SECOND_TIMER" ) assert( #RELOADS == 1, "перезагрузил незагруженный аддон" )
+-- Действия работают без всплывающих сообщений и без переключателя уведомлений.
+local nquiet = #CALLS
+ev( "EVENT_RESURRECT_REQUESTED", { resurrecterName = WS( "Арагорн" ), unitId = { o = "Арагорн" } } )
+assert( #CALLS == nquiet + 1 and not W( "Toast1" ).visible )
+assert( REACTIONS.baa_tip == nil and REACTIONS.baa_notify_switch == nil )
+CONFIG.BestAutoAccept.baa.toasts = true
 BAA.Cfg.Load()
-assert( BAA.cfg.toasts == true, "старые настройки: уведомления включены" )
-BAA.cfg.toasts = false; BAA.Cfg.Save(); BAA.Cfg.Load()
-assert( BAA.cfg.toasts == false, "выключенное не должно включаться при загрузке" )
-click( "baa_notify_switch", W( "NotifySwitch" ) )
-assert( BAA.cfg.toasts == true and W( "NotifySwitch" ).variant == 1 )
-res()
-assert( W( "Toast1" ).visible, "включили обратно: уведомление есть" )
-click( "baa_gear", W( "HdrGear" ) )
+assert( BAA.cfg.toasts == nil )
 if BAA.DEBUG ~= nil then
 	print( "\n=== отладочная сборка ===" )
 	ev( "EVENT_UNKNOWN_SLASH_COMMAND", { text = WS( "/baa debug" ) } )
@@ -252,5 +226,78 @@ do
 end
 BAA.MoveWindowPlaces()
 assert( CONFIG.BestAutoAccept[ "DnD:BestAutoAccept.BAAWindow" ].posX == 111, "повторный перенос ничего не меняет" )
+
+-- Отмена ожидания при паузе сохраняется после снятия паузы; таймеры работают без секундного события.
+STATE.kind = "none"; STATE.members = {}; NOW = NOW + 60000
+BAA.cfg.cmds.invite.cd = 2
+local before = #CALLS
+whisper( "Арагорн", "++" )
+AdvanceDelay( 1999 ) assert( #CALLS == before )
+click( "baa_main_rc", W( "BAAButton" ) )
+click( "baa_main_rc", W( "BAAButton" ) )
+AdvanceDelay( 1 ) assert( #CALLS == before, "отменённая команда ожила после паузы" )
+whisper( "Арагорн", "++" )
+AdvanceDelay( 1999 ) assert( #CALLS == before )
+AdvanceDelay( 1 ) assert( #CALLS == before + 1, "команда зависит от секундного события" )
+
+-- Роли: чужой ответ не закрывает окно; подтверждение своего закрывает только LFG один раз.
+local originalManaged = common.GetStateManagedAddons
+common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
+local reloadBase = #RELOADS
+STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } }, results = {} }
+ev( "EVENT_QUESTION_ADDED", { id = 901 } )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase )
+STATE.question.results = { { playerId = {}, clientData = { { name = "roles", int = 7 } } } }
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+STATE.question.results[ 1 ].playerId = ME.id
+STATE.question.results[ 1 ].clientData[ 1 ].int = 2
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+STATE.question.results[ 1 ].clientData[ 1 ].int = 7
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 499 ) assert( #RELOADS == reloadBase )
+AdvanceDelay( 1 ) assert( #RELOADS == reloadBase + 1 and RELOADS[ #RELOADS ] == "LFG" )
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase + 1 )
+-- Новый вопрос отменяет закрытие предыдущего.
+ev( "EVENT_QUESTION_ADDED", { id = 902 } )
+STATE.question.results = {}
+ev( "EVENT_QUESTION_ADDED", { id = 903 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
+-- Выгруженный LFG не перезагружаем.
+common.GetStateManagedAddons = function() return { { name = "LFG", state = 0 } } end
+STATE.question.results = { { playerId = ME.id, clientData = { { name = "roles", int = 7 } } } }
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 903 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
+common.GetStateManagedAddons = originalManaged
+
+-- Реальная последовательность: после SendData сервер присылает новый observer ID.
+common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
+local beforeObserver = #RELOADS
+local beforeAnswers = #CALLS
+local otherId = {}
+STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } },
+ endTimeMs = 123456, results = { { playerId = ME.id, clientData = { { name = "roles" } } }, { playerId = otherId } } }
+ev( "EVENT_QUESTION_ADDED", { id = 1000 } )
+assert( #CALLS == beforeAnswers + 1 )
+STATE.question.isObserver = true
+STATE.question.results[ 1 ].clientData[ 1 ].int = 6
+-- Наблюдательский вопрос с другим сроком не подтверждает наш ответ.
+STATE.question.endTimeMs = 999999
+ev( "EVENT_QUESTION_ADDED", { id = 2000 } )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+-- Другой состав при том же сроке также не подходит.
+STATE.question.endTimeMs = 123456
+STATE.question.results[ 2 ].playerId = {}
+ev( "EVENT_QUESTION_ADDED", { id = 2001 } )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+STATE.question.results[ 2 ].playerId = otherId
+ev( "EVENT_QUESTION_ADDED", { id = 1001 } )
+AdvanceDelay( 499 ) assert( #RELOADS == beforeObserver )
+AdvanceDelay( 1 )
+assert( #RELOADS == beforeObserver + 1 and RELOADS[ #RELOADS ] == "LFG" )
+assert( #CALLS == beforeAnswers + 1, "наблюдательскому вопросу отправлен лишний ответ" )
+common.GetStateManagedAddons = originalManaged
 
 print( "\nALL OK" )

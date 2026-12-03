@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>BestAutoAccept 0.10.4</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;line-height:1.5;color:#222}
+<html lang="ru"><head><meta charset="utf-8"><title>BestAutoAccept 0.10.5</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;line-height:1.5;color:#222}
 h1{font-size:26px;margin-bottom:4px}h2{font-size:20px;margin-top:28px;border-bottom:1px solid #ddd;padding-bottom:4px}h3{font-size:16px;margin-top:20px}
 table{border-collapse:collapse;margin:10px 0}th,td{border:1px solid #ccc;padding:6px 10px;text-align:left;vertical-align:top}th{background:#f3f3f3}
 code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-family:Consolas,monospace;font-size:13px}hr{border:0;border-top:1px solid #e5e5e5;margin:24px 0}</style></head>
 <body>
-<h1>BestAutoAccept 0.10.4 (бета)</h1>
+<h1>BestAutoAccept 0.10.5 (бета)</h1>
 <p><strong>Автор:</strong> NoMercy</p>
 <p>Выполняет короткие команды из личных сообщений и сам принимает приглашения. Замена PartyManager.</p>
 <hr />
@@ -37,7 +37,7 @@ code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-family:Consolas,m
 <li>ЛКМ по кнопке аддона — окно настроек.</li>
 <li>ПКМ по кнопке аддона — пауза: всё временно выключено, настройки не меняются.</li>
 <li>Кнопку и окно можно перетаскивать.</li>
-<li>Шестерёнка в окне — чёрный список и переключатель «Показывать уведомления». Если его выключить, аддон работает молча; кнопка «Следовать» на команду <code>&gt;&gt;</code> появляется всегда.</li>
+<li>Шестерёнка в окне — чёрный список. Аддон работает без всплывающих подсказок и уведомлений; кнопка «Следовать» на команду <code>&gt;&gt;</code> появляется всегда.</li>
 <li><code>/baa</code> — открыть окно.</li>
 </ul>
 <p>Настройки общие для всех персонажей.</p>
@@ -47,12 +47,16 @@ code{background:#f3f3f3;padding:1px 4px;border-radius:3px;font-family:Consolas,m
 <li>Чужое предложение обмена аддон принять не может: игра закрыла эту функцию для аддонов. Команда <code>##</code> работает — обмен предлагаете вы.</li>
 <li><code>&gt;&gt;</code>: выбрать игрока целью аддон может только по клику, поэтому, если игрок ещё не в цели, появляется кнопка «Следовать» — нажмите её.</li>
 <li>Транспорт и «На ручки!» узнаются по тексту вопроса в русском клиенте.</li>
+<li>После подтверждения выбора роли аддон закрывает окно выбора. Вместе с ним закрываются другие открытые окна подбора группы (LFG).</li>
 <li>Телепорт в сражение из очереди принять нельзя: игра закрыла эту функцию.</li>
 <li>Проверка готовности: окно игры с вопросом аддон закрывает примерно через секунду после ответа — вместе с ним закрываются и другие открытые в этот момент окна-вопросы игры.</li>
 </ul>
 <hr />
-<h2>Что нового в 0.10.4</h2>
+<h2>Что нового в 0.10.5</h2>
 <ul>
-<li>Форма аддона в игре называется именем аддона, а не MainForm: в инструментах разработчика аддон больше не путается с другими. Места кнопки и окон при обновлении сохраняются.</li>
+<li>Исправлено закрытие нового окна выбора роли после автоматического ответа, в том числе когда игра заменяет вопрос новым ID.</li>
+<li>Убраны всплывающие подсказки и сообщения о выполненных действиях; кнопка «Следовать» сохранена.</li>
+<li>Задержки команд и проверки готовности переведены на отложенные вызовы API 18. Пауза отменяет ожидающие команды.</li>
+<li>Чёрный список обновляется без пересоздания существующих строк. Ошибки ввода показаны внутри окна.</li>
 </ul>
 </body></html>

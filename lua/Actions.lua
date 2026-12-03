@@ -6,11 +6,13 @@ BAA.Act = {}
 local A = BAA.Act
 local S, WS = BAA.S, BAA.WS
 
+local function TraceCmd( code, text )
+	BAA.Log( code, text ) --@debug
+end
+local TraceAcc, TraceWarn = TraceCmd, TraceCmd
+
 local GROUP_SIZE = 6
 
-local function ToastCmd( code, text ) if BAA.UI then BAA.UI.Toast( { code = code, text = text } ) end end
-local function ToastAcc( icon, text ) if BAA.UI then BAA.UI.Toast( { icon = icon, text = text } ) end end
-local function ToastWarn( code, text ) if BAA.UI then BAA.UI.Toast( { code = code, text = text, warn = true } ) end end
 
 --------------------------------------------------------------------------------
 -- Формирование
@@ -86,19 +88,19 @@ CMD.invite = function( p, name )
 	-- его разбирает A.OnGroupInviteFailed.
 	local k = Kind()
 	if FindMember( p.senderUniqueId, name ) then
-		ToastWarn( "++", name .. " уже в вашем формировании" )
+		TraceWarn( "++", name .. " уже в вашем формировании" )
 		return
 	end
 	if k == "raid" then
-		if not CanManageRaid() then return ToastWarn( "++", "Не пригласил " .. name .. ": нужны права лидера или помощника" ) end
+		if not CanManageRaid() then return TraceWarn( "++", "Не пригласил " .. name .. ": нужны права лидера или помощника" ) end
 		raid.InviteByName( WS( name ) )
 	elseif k == "party" then
-		if not group.IsLeader() then return ToastWarn( "++", "Не пригласил " .. name .. ": приглашать может лидер группы" ) end
+		if not group.IsLeader() then return TraceWarn( "++", "Не пригласил " .. name .. ": приглашать может лидер группы" ) end
 		if GroupCount() >= GROUP_SIZE then
 			-- группа полная: превращаем в отряд, приглашаем после превращения
 			A.pendingRaidInvite = { name = name, t = BAA.tick }
 			raid.Create()
-			ToastCmd( "++", "Группа полная — создаю отряд для " .. name )
+			TraceCmd( "++", "Группа полная — создаю отряд для " .. name )
 			return
 		end
 		group.InviteByName( WS( name ) )
@@ -106,43 +108,43 @@ CMD.invite = function( p, name )
 		group.InviteByName( WS( name ) )
 	end
 	A.lastInvite = { name = name, t = BAA.tick }
-	ToastCmd( "++", "Пригласил " .. name )
+	TraceCmd( "++", "Пригласил " .. name )
 end
 
 CMD.leader = function( p, name )
 	local k = Kind()
-	if k == "none" then return ToastWarn( "!!", "Не передал лидерство " .. name .. ": вы не в группе" ) end
+	if k == "none" then return TraceWarn( "!!", "Не передал лидерство " .. name .. ": вы не в группе" ) end
 	local isLeader = ( k == "raid" and raid.IsLeader() ) or ( k == "party" and group.IsLeader() )
-	if not isLeader then return ToastWarn( "!!", "Не передал лидерство " .. name .. ": вы не лидер" ) end
+	if not isLeader then return TraceWarn( "!!", "Не передал лидерство " .. name .. ": вы не лидер" ) end
 	local m = FindMember( p.senderUniqueId, name )
 	local uid = ( m and m.uniqueId ) or nil
-	if not uid then return ToastWarn( "!!", "Не передал лидерство: " .. name .. " не в вашем формировании" ) end
+	if not uid then return TraceWarn( "!!", "Не передал лидерство: " .. name .. " не в вашем формировании" ) end
 	if k == "raid" then raid.ChangeLeader( uid ) else group.SetLeader( uid ) end
-	ToastCmd( "!!", "Передал лидерство: " .. name )
+	TraceCmd( "!!", "Передал лидерство: " .. name )
 end
 
 CMD.ready = function( p, name )
 	local k = Kind()
-	if k == "none" then return ToastWarn( "??", "Проверка готовности: вы не в группе" ) end
+	if k == "none" then return TraceWarn( "??", "Проверка готовности: вы не в группе" ) end
 	local lib = ( k == "raid" ) and raid or group
 	local can = ( k == "raid" and CanManageRaid() ) or ( k == "party" and group.IsLeader() )
-	if not can then return ToastWarn( "??", "Проверка готовности: нужны права лидера" .. ( k == "raid" and " или помощника" or "" ) ) end
+	if not can then return TraceWarn( "??", "Проверка готовности: нужны права лидера" .. ( k == "raid" and " или помощника" or "" ) ) end
 	local info = lib.GetReadyCheckInfo()
 	-- Ожидаем: если проверки готовности ещё не было, GetReadyCheckInfo возвращает nil
 	if type( info ) == "table" and info.isInProgress then
-		return ToastWarn( "??", "Проверка готовности уже идёт" )
+		return TraceWarn( "??", "Проверка готовности уже идёт" )
 	end
 	lib.StartReadyCheck()
-	ToastCmd( "??", "Проверка готовности по просьбе " .. name )
+	TraceCmd( "??", "Проверка готовности по просьбе " .. name )
 end
 
 CMD.trade = function( p, name )
 	-- Ожидаем: обмен может не начаться (далеко, игрок занят или мёртв). InviteToExchange ничего не возвращает —
 	-- причину игра присылает событием EVENT_ITEMS_EXCHANGE_ERROR, его разбирает A.OnExchangeError.
-	if interaction.HasExchange() then return ToastWarn( "##", "Не предложил обмен " .. name .. ": обмен уже идёт" ) end
+	if interaction.HasExchange() then return TraceWarn( "##", "Не предложил обмен " .. name .. ": обмен уже идёт" ) end
 	interaction.InviteToExchange( WS( name ) )
 	A.lastTrade = { name = name, t = BAA.tick }
-	ToastCmd( "##", "Предложил обмен: " .. name )
+	TraceCmd( "##", "Предложил обмен: " .. name )
 end
 
 -- Юнит игрока рядом по нику
@@ -152,7 +154,7 @@ local function FindUnit( name )
 	-- Ожидаем: GetUnitList может вернуть nil — никого рядом
 	if type( list ) ~= "table" then return nil end
 	for _, id in pairs( list ) do
-		if unit.IsPlayer( id ) and BAA.Lower( S( object.GetName( id ) ) ) == low then return id end
+		if object.IsPlayer( id ) and BAA.Lower( S( object.GetName( id ) ) ) == low then return id end
 	end
 	return nil
 end
@@ -162,10 +164,10 @@ CMD.follow = function( p, name )
 	-- Ожидаем: автор сообщения мог уйти из видимости — ищем его среди юнитов рядом по нику
 	if id and not object.IsExist( id ) then id = nil end
 	id = id or FindUnit( name )
-	if not id then return ToastWarn( ">>", "Не могу следовать: " .. name .. " не рядом" ) end
+	if not id then return TraceWarn( ">>", "Не могу следовать: " .. name .. " не рядом" ) end
 	if avatar.GetTarget() == id then
 		avatar.SetFollowTarget( true )
-		ToastCmd( ">>", "Следую за " .. name )
+		TraceCmd( ">>", "Следую за " .. name )
 	elseif BAA.UI then
 		-- Ожидаем: из события цель не выбирается (avatar.SelectTarget работает только по клику) — показываем кнопку
 		-- выбрать цель аддон может только по клику игрока (avatar.SelectTarget) — показываем кнопку
@@ -181,11 +183,11 @@ end
 
 -- Задержка: команда выполняется через N секунд после сообщения (0 — сразу).
 -- Пока команда ждёт, такая же от того же игрока не ставится второй раз.
-local readyWait = nil   -- { due, name }: ждём задержку перед ответом на проверку готовности
+local readyWait = nil -- ссылка отложенного ответа
 local ReadyAnswer       -- определена ниже, в блоке автопринятия
-local readyClose = nil  -- секунда, в которую закрываем окно игры «Проверка готовности»
+local readyClose = nil -- ссылка отложенного закрытия
 local CloseGameBoxes    -- определена ниже, в блоке автопринятия
-local waiting = {}   -- [команда:ник] = { cmd, name, p, due }
+local waiting = {}   -- [команда:ник] = { cmd, name, p, call }
 
 local function Run( cmd, p, name )
 	CMD[ cmd.k ]( p, name )
@@ -211,40 +213,43 @@ function A.OnChatMessage( p )
 	local key = cmd.k .. ":" .. BAA.Lower( name )
 	if waiting[ key ] then return end
 	if st.cd <= 0 then return Run( cmd, p, name ) end
-	waiting[ key ] = { cmd = cmd, name = name, due = BAA.tick + st.cd,
-		p = { senderUniqueId = p.senderUniqueId, senderId = p.senderId } }
+	local w = { cmd = cmd, name = name, p = { senderUniqueId = p.senderUniqueId, senderId = p.senderId } }
+	waiting[ key ] = w
+	w.call = common.DelayedCall( st.cd * 1000, function()
+		w.call = nil
+		waiting[ key ] = nil
+		-- Ожидаем: настройки и доступность игрока могли измениться за время ожидания.
+		if not BAA.cfg.paused and BAA.cfg.cmds[ w.cmd.k ].on and BAA.Filter.Allowed( w.name, w.p.senderId ) then
+			Run( w.cmd, w.p, w.name )
+		end
+	end )
 end
 
--- Группа стала отрядом: зовём того, ради кого её превращали
-function A.OnSecond()
+function A.CancelDisabled()
 	for key, w in pairs( waiting ) do
-		if BAA.tick >= w.due then
-			waiting[ key ] = nil
-			-- за время ожидания настройки могли измениться
-			if not BAA.cfg.paused and BAA.cfg.cmds[ w.cmd.k ].on and BAA.Filter.Allowed( w.name, w.p.senderId ) then
-				Run( w.cmd, w.p, w.name )
-			end
+		if BAA.cfg.paused or not BAA.cfg.cmds[ w.cmd.k ].on or not BAA.Filter.Allowed( w.name, w.p.senderId ) then
+			common.CancelDelayedCall( w.call )
+			w.call, waiting[ key ] = nil, nil
 		end
 	end
-	if readyClose and BAA.tick >= readyClose then
-		readyClose = nil
-		CloseGameBoxes()
-	end
-	if readyWait and BAA.tick >= readyWait.due then
-		local w = readyWait
+	if readyWait and ( BAA.cfg.paused or not BAA.cfg.acc.ready ) then
+		common.CancelDelayedCall( readyWait )
 		readyWait = nil
-		-- за время ожидания настройки могли измениться
-		if not BAA.cfg.paused and BAA.cfg.acc.ready then ReadyAnswer( w.name ) end
 	end
+	if BAA.cfg.paused then A.pendingRaidInvite = nil end
+end
+
+-- Превращение группы подтверждается состоянием игры; до подтверждения продолжаем ждать.
+function A.OnSecond()
 	local pr = A.pendingRaidInvite
 	if pr then
 		if raid.IsExist() then
 			A.pendingRaidInvite = nil
 			raid.InviteByName( WS( pr.name ) )
-			ToastCmd( "++", "Пригласил " .. pr.name )
+			TraceCmd( "++", "Пригласил " .. pr.name )
 		elseif BAA.tick - pr.t > 10 then
 			A.pendingRaidInvite = nil
-			ToastWarn( "++", "Не получилось создать отряд для " .. pr.name )
+			TraceWarn( "++", "Не получилось создать отряд для " .. pr.name )
 		end
 	end
 end
@@ -270,7 +275,7 @@ function A.OnGroupInviteFailed( p )
 		raid.Create()
 		return
 	end
-	ToastWarn( "++", "Не пригласил " .. ( name ~= "" and name or last.name ) .. ": " .. ( INVITE_FAILED_TEXT[ reason ] or reason ) )
+	TraceWarn( "++", "Не пригласил " .. ( name ~= "" and name or last.name ) .. ": " .. ( INVITE_FAILED_TEXT[ reason ] or reason ) )
 end
 
 local EXCHANGE_ERR = {
@@ -288,7 +293,7 @@ function A.OnExchangeError( p )
 	BAA.Log( "ошибка обмена", err, S( p.invited ) ) --@debug
 	local last = A.lastTrade
 	if not last or BAA.tick - last.t > 5 then return end
-	ToastWarn( "##", "Обмен с " .. last.name .. " не начат: " .. ( EXCHANGE_ERR[ err ] or err ) )
+	TraceWarn( "##", "Обмен с " .. last.name .. " не начат: " .. ( EXCHANGE_ERR[ err ] or err ) )
 end
 
 --------------------------------------------------------------------------------
@@ -309,7 +314,7 @@ function A.OnGroupInvite( p )
 	-- Ожидаем: приглашение могли уже отозвать — тогда invited = false
 	if info and info.invited then
 		group.Accept()
-		ToastAcc( "GROUP", "Принял приглашение в группу от " .. name )
+		TraceAcc( "GROUP", "Принял приглашение в группу от " .. name )
 	end
 end
 
@@ -320,7 +325,7 @@ function A.OnRaidInvite( p )
 	-- Ожидаем: приглашение могли уже отозвать — тогда invited = false
 	if info and info.invited then
 		raid.Accept()
-		ToastAcc( "GROUP", "Принял приглашение в отряд от " .. name )
+		TraceAcc( "GROUP", "Принял приглашение в отряд от " .. name )
 	end
 end
 
@@ -328,7 +333,7 @@ function A.OnResurrect( p )
 	local name = S( p.resurrecterName )
 	if not Check( "res", name, p.unitId ) then return end
 	avatar.ResurrectReply( true )
-	ToastAcc( "RES", "Принял воскрешение от " .. name )
+	TraceAcc( "RES", "Принял воскрешение от " .. name )
 end
 
 -- Проверка готовности: отвечаем «готов» сразу или через заданную задержку
@@ -378,12 +383,17 @@ function ReadyAnswer( name )
 	lib.ReportReadyCheck( true )
 	BAA.Log( "готовность: ответил «готов», проверку начал", name, "моё состояние было", tostring( state ) ) --@debug
 	-- окно игры появляется чуть позже события о начале проверки, поэтому закрываем его на следующей секунде
-	readyClose = BAA.tick + 1
-	ToastAcc( "READY", "Подтвердил готовность: проверку начал " .. name )
+	if readyClose then common.CancelDelayedCall( readyClose ) readyClose = nil end
+	readyClose = common.DelayedCall( 1000, function()
+		readyClose = nil
+		CloseGameBoxes()
+	end )
+	TraceAcc( "READY", "Подтвердил готовность: проверку начал " .. name )
 end
 
 function A.OnReadyCheckStarted( p )
-	readyWait = nil
+	if readyWait then common.CancelDelayedCall( readyWait ) readyWait = nil end
+	if readyClose then common.CancelDelayedCall( readyClose ) readyClose = nil end
 	local m = FindMember( p.initiatorId, nil )
 	local name = m and S( m.name ) or ""
 	-- свою проверку (в том числе запущенную по «??») не подтверждаем: Filter.Allowed отсекает себя
@@ -395,11 +405,14 @@ function A.OnReadyCheckStarted( p )
 	if left then cd = math.max( 0, math.min( cd, math.floor( left / 1000 ) - 2 ) ) end
 	BAA.Log( "готовность: проверку начал", name, "задержка", cd, "осталось мс", tostring( left ) ) --@debug
 	if cd <= 0 then return ReadyAnswer( name ) end
-	readyWait = { due = BAA.tick + cd, name = name }
+	readyWait = common.DelayedCall( cd * 1000, function()
+		readyWait = nil
+		if Check( "ready", name ) then ReadyAnswer( name ) end
+	end )
 end
 
 function A.OnReadyCheckEnded()
-	readyWait = nil
+	if readyWait then common.CancelDelayedCall( readyWait ) readyWait = nil end
 end
 
 -- Подбор группы: голосование
@@ -426,12 +439,13 @@ local function AvailableRoles()
 end
 
 function A.OnLfgVote( p )
+	A.CancelRoleClose()
 	local name = S( p.initiator )
 	if not Check( "activity", name ) then return end
 	local roles = AvailableRoles()
 	if #roles == 0 then return end
 	lfgLib.VoteYes( roles )
-	ToastAcc( "ACTIVITY", "Принял приглашение в активность от " .. name )
+	TraceAcc( "ACTIVITY", "Принял приглашение в активность от " .. name )
 end
 
 -- Одногруппник зовёт телепортироваться с ним
@@ -441,7 +455,7 @@ function A.OnTeleportOffer( p )
 	local name = ( id and object.IsExist( id ) ) and S( object.GetName( id ) ) or ""
 	if not Check( "activity", name, id ) then return end
 	avatar.TeleportOfferReply( true )
-	ToastAcc( "ACTIVITY", "Принял телепорт от " .. name )
+	TraceAcc( "ACTIVITY", "Принял телепорт от " .. name )
 end
 
 -- Очередь инстанс-ивентов: функция ответа закрыта с 16.0 — отвечаем, только если она есть
@@ -450,7 +464,7 @@ function A.OnMatchTeleport( p )
 	-- Ожидаем: функции ответа может не быть (закрыта с 16.0) — тогда не отвечаем
 	if type( matchMaking ) == "table" and type( matchMaking.InstancedEventTeleportReply ) == "function" then
 		matchMaking.InstancedEventTeleportReply( true )
-		ToastAcc( "ACTIVITY", "Принял приглашение в активность" )
+		TraceAcc( "ACTIVITY", "Принял приглашение в активность" )
 	end
 end
 
@@ -476,7 +490,7 @@ function A.OnTakeOnHands( p )
 	-- Ожидаем: функции ответа может не быть — тогда не отвечаем
 	if type( family ) == "table" and type( family.TakeOnHandsResponse ) == "function" then
 		family.TakeOnHandsResponse( true )
-		ToastAcc( "CARRY", "На ручках у " .. name )
+		TraceAcc( "CARRY", "На ручках у " .. name )
 	end
 end
 
@@ -547,12 +561,91 @@ local function IsActivityQuestion( info )
 	return false
 end
 
+-- Новое окно LFG закрывает себя только в PressedYes (Assign без объекта).
+-- SendData само по себе оставляет окно и его таймер PressedNo активными.
+-- SCRIPT_ROLES_CHOICE_CLOSE защищённого интерфейса недоступно пользовательскому аддону.
+-- После подтверждения ответа перезагружаем только LFG; это закрывает и прочие его окна.
+local roleAnswer, roleClose = nil, nil
+function A.CancelRoleClose()
+	if roleClose then common.CancelDelayedCall( roleClose ) roleClose = nil end
+	roleAnswer = nil
+end
+
+-- После ответа сервер заменяет вопрос наблюдательской копией с новым ID.
+-- Связываем её по точному сроку окончания и составу участников, а не по соседству ID.
+local function RoleParticipants( info )
+	local ids = {}
+	for _, result in pairs( type( info.results ) == "table" and info.results or {} ) do
+		if result.playerId ~= nil then ids[ #ids + 1 ] = tostring( result.playerId ) end
+	end
+	table.sort( ids )
+	return table.concat( ids, ":" )
+end
+
+local function RoleConfirmed( info, mask )
+	for _, result in pairs( type( info.results ) == "table" and info.results or {} ) do
+		if result.playerId == avatar.GetId() then
+			for _, value in pairs( type( result.clientData ) == "table" and result.clientData or {} ) do
+				if S( value.name ) == "roles" and type( value.int ) == "number" then
+					-- В ответе есть дополнительные биты (например, подтверждение); наши роли должны присутствовать.
+					local expected, actual = mask, value.int
+					while expected > 0 do
+						if expected % 2 == 1 and actual % 2 ~= 1 then return false end
+						expected, actual = math.floor( expected / 2 ), math.floor( actual / 2 )
+					end
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function A.OnRoleResults( p )
+	local answer = roleAnswer
+	if not answer or p.id ~= answer.id or roleClose then return end
+	if BAA.tick - answer.tick > 60 then A.CancelRoleClose() return end
+	local info = questionLib.GetInfo( p.id )
+	-- Ожидаем: вопрос уже удалён или наш ответ ещё не подтверждён — интерфейс не трогаем.
+	if type( info ) ~= "table" or not RoleConfirmed( info, answer.mask ) then return end
+	BAA.Log( "роль: ответ подтверждён, ожидаю закрытие LFG", p.id ) --@debug
+	roleClose = common.DelayedCall( 500, function()
+		roleClose = nil
+		if roleAnswer ~= answer then return end
+		roleAnswer = nil
+		local list = common.GetStateManagedAddons()
+		-- Ожидаем: LFG может быть выгружен или не управляем — перезагрузка тогда недоступна.
+		for _, addon in pairs( type( list ) == "table" and list or {} ) do
+			if addon.name == "LFG" and addon.state == ADDON_STATE_LOADED then
+				common.StateReloadManagedAddon( "LFG" )
+				BAA.Log( "роль: интерфейс LFG перезагружен после подтверждения" ) --@debug
+				return
+			end
+		end
+		BAA.Log( "роль: LFG не найден среди загруженных управляемых аддонов" ) --@debug
+	end )
+end
+
 function A.OnQuestionAdded( p )
 	-- Ожидаем: вопрос могли уже закрыть — GetInfo возвращает nil
 	local info = questionLib.GetInfo( p.id )
 	if type( info ) ~= "table" then return end
 	BAA.Probe.Question( p.id, info ) --@debug
-	if info.isObserver then return end
+	if info.isObserver then
+		local answer = roleAnswer
+		local custom = type( info.questionData ) == "table" and info.questionData.questionCustomData
+		if answer and BAA.tick - answer.tick <= 5 and type( custom ) == "table"
+			and custom.sysType == "ENUM_QuizQuestionType_CHOICE_ROLES"
+			and answer.endTimeMs ~= nil and info.endTimeMs == answer.endTimeMs
+			and answer.participants ~= "" and RoleParticipants( info ) == answer.participants then
+			BAA.Log( "роль: вопрос заменён наблюдательской копией", answer.id, "->", p.id ) --@debug
+			answer.id = p.id
+			A.OnRoleResults( p )
+		end
+		return
+	end
+	-- Новый интерактивный вопрос отменяет закрытие предыдущего; наблюдательский — нет.
+	A.CancelRoleClose()
 	-- Вопрос с выбором роли. Игра отвечает так же (ClassVotePopup / ClassQuizQuestion):
 	-- SendData( id, { roles = маска } ), маска = сумма 2^роль по выбранным ролям.
 	local custom = type( info.questionData ) == "table" and info.questionData.questionCustomData
@@ -563,8 +656,11 @@ function A.OnQuestionAdded( p )
 		local mask = 0
 		for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
 		BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
+		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
+			participants = RoleParticipants( info ) }
 		questionLib.SendData( p.id, { roles = mask } )
-		ToastAcc( "ACTIVITY", "Встал в очередь на активность" )
+		A.OnRoleResults( p )
+		TraceAcc( "ACTIVITY", "Отправлен выбор роли" )
 		return
 	end
 	local text = QuestionText( info )
@@ -587,7 +683,7 @@ function A.OnQuestionAdded( p )
 	end
 	questionLib.SendData( p.id, { choice = 1 } )
 	local who = caster ~= "" and caster or ""
-	if kind == "vehicle" then ToastAcc( "VEHICLE", who ~= "" and ( "Сел в транспорт " .. who ) or "Сел в транспорт" )
-	elseif kind == "carry" then ToastAcc( "CARRY", who ~= "" and ( "На ручках у " .. who ) or "На ручках!" )
-	else ToastAcc( "ACTIVITY", "Принял приглашение в активность" ) end
+	if kind == "vehicle" then TraceAcc( "VEHICLE", who ~= "" and ( "Сел в транспорт " .. who ) or "Сел в транспорт" )
+	elseif kind == "carry" then TraceAcc( "CARRY", who ~= "" and ( "На ручках у " .. who ) or "На ручках!" )
+	else TraceAcc( "ACTIVITY", "Принял приглашение в активность" ) end
 end

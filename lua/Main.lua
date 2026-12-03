@@ -53,14 +53,12 @@ local CLICKS = {
 	baa_cd_minus = UI.OnCdMinus,
 	baa_cd_plus = UI.OnCdPlus,
 	baa_acc_switch = UI.OnAccSwitch,
-	baa_notify_switch = UI.OnNotifySwitch,
 	baa_bl_add = UI.OnBlAdd,
 	baa_bl_remove = UI.OnBlRemove,
 	baa_follow = UI.OnFollow,
 }
 
 local OTHER_REACTIONS = {
-	baa_tip = UI.OnPointing,
 	baa_cd_up = UI.OnCdUp,
 	baa_cd_down = UI.OnCdDown,
 	baa_cd_enter = UI.OnCdEnter,
@@ -132,6 +130,8 @@ local function Start()
 	On( "EVENT_TELEPORT_OFFER_REQUEST", A.OnTeleportOffer )
 	On( "EVENT_MATCH_MAKING_EVENT_TELEPORT_REQUEST", A.OnMatchTeleport )
 	On( "EVENT_QUESTION_ADDED", A.OnQuestionAdded )
+	On( "EVENT_QUESTION_RESULTS_CHANGED", A.OnRoleResults )
+	On( "EVENT_LFG_VOTE_TERMINATE", A.CancelRoleClose )
 	On( "EVENT_AVATAR_FRIEND_LIST_LOADED", FriendsChanged )
 	On( "EVENT_AVATAR_FRIEND_LIST_CHANGED", FriendsChanged )
 	On( "EVENT_AVATAR_FRIEND_ADDED", FriendsChanged )
