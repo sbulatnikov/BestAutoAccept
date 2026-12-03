@@ -240,4 +240,36 @@ whisper( "Арагорн", "++" )
 AdvanceDelay( 1999 ) assert( #CALLS == before )
 AdvanceDelay( 1 ) assert( #CALLS == before + 1, "команда зависит от секундного события" )
 
+-- Роли: чужой ответ не закрывает окно; подтверждение своего закрывает только LFG один раз.
+local originalManaged = common.GetStateManagedAddons
+common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
+local reloadBase = #RELOADS
+STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } }, results = {} }
+ev( "EVENT_QUESTION_ADDED", { id = 901 } )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase )
+STATE.question.results = { { playerId = {}, clientData = { { name = "roles", int = 7 } } } }
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+STATE.question.results[ 1 ].playerId = ME.id
+STATE.question.results[ 1 ].clientData[ 1 ].int = 2
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+STATE.question.results[ 1 ].clientData[ 1 ].int = 7
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 499 ) assert( #RELOADS == reloadBase )
+AdvanceDelay( 1 ) assert( #RELOADS == reloadBase + 1 and RELOADS[ #RELOADS ] == "LFG" )
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase + 1 )
+-- Новый вопрос отменяет закрытие предыдущего.
+ev( "EVENT_QUESTION_ADDED", { id = 902 } )
+STATE.question.results = {}
+ev( "EVENT_QUESTION_ADDED", { id = 903 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
+-- Выгруженный LFG не перезагружаем.
+common.GetStateManagedAddons = function() return { { name = "LFG", state = 0 } } end
+STATE.question.results = { { playerId = ME.id, clientData = { { name = "roles", int = 7 } } } }
+ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 903 } )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
+common.GetStateManagedAddons = originalManaged
+
 print( "\nALL OK" )

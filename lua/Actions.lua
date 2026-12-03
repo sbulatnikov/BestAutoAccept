@@ -439,6 +439,7 @@ local function AvailableRoles()
 end
 
 function A.OnLfgVote( p )
+	A.CancelRoleClose()
 	local name = S( p.initiator )
 	if not Check( "activity", name ) then return end
 	local roles = AvailableRoles()
@@ -560,7 +561,62 @@ local function IsActivityQuestion( info )
 	return false
 end
 
+-- Новое окно LFG закрывает себя только в PressedYes (Assign без объекта).
+-- SendData само по себе оставляет окно и его таймер PressedNo активными.
+-- SCRIPT_ROLES_CHOICE_CLOSE защищённого интерфейса недоступно пользовательскому аддону.
+-- После подтверждения ответа перезагружаем только LFG; это закрывает и прочие его окна.
+local roleAnswer, roleClose = nil, nil
+function A.CancelRoleClose()
+	if roleClose then common.CancelDelayedCall( roleClose ) roleClose = nil end
+	roleAnswer = nil
+end
+
+local function RoleConfirmed( info, mask )
+	for _, result in pairs( type( info.results ) == "table" and info.results or {} ) do
+		if result.playerId == avatar.GetId() then
+			for _, value in pairs( type( result.clientData ) == "table" and result.clientData or {} ) do
+				if S( value.name ) == "roles" and type( value.int ) == "number" then
+					-- В ответе есть дополнительные биты (например, подтверждение); наши роли должны присутствовать.
+					local expected, actual = mask, value.int
+					while expected > 0 do
+						if expected % 2 == 1 and actual % 2 ~= 1 then return false end
+						expected, actual = math.floor( expected / 2 ), math.floor( actual / 2 )
+					end
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+function A.OnRoleResults( p )
+	local answer = roleAnswer
+	if not answer or p.id ~= answer.id or roleClose then return end
+	if BAA.tick - answer.tick > 60 then A.CancelRoleClose() return end
+	local info = questionLib.GetInfo( p.id )
+	-- Ожидаем: вопрос уже удалён или наш ответ ещё не подтверждён — интерфейс не трогаем.
+	if type( info ) ~= "table" or not RoleConfirmed( info, answer.mask ) then return end
+	BAA.Log( "роль: ответ подтверждён, ожидаю закрытие LFG", p.id ) --@debug
+	roleClose = common.DelayedCall( 500, function()
+		roleClose = nil
+		if roleAnswer ~= answer then return end
+		roleAnswer = nil
+		local list = common.GetStateManagedAddons()
+		-- Ожидаем: LFG может быть выгружен или не управляем — перезагрузка тогда недоступна.
+		for _, addon in pairs( type( list ) == "table" and list or {} ) do
+			if addon.name == "LFG" and addon.state == ADDON_STATE_LOADED then
+				common.StateReloadManagedAddon( "LFG" )
+				BAA.Log( "роль: интерфейс LFG перезагружен после подтверждения" ) --@debug
+				return
+			end
+		end
+		BAA.Log( "роль: LFG не найден среди загруженных управляемых аддонов" ) --@debug
+	end )
+end
+
 function A.OnQuestionAdded( p )
+	A.CancelRoleClose()
 	-- Ожидаем: вопрос могли уже закрыть — GetInfo возвращает nil
 	local info = questionLib.GetInfo( p.id )
 	if type( info ) ~= "table" then return end
@@ -576,8 +632,10 @@ function A.OnQuestionAdded( p )
 		local mask = 0
 		for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
 		BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
+		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick }
 		questionLib.SendData( p.id, { roles = mask } )
-		TraceAcc( "ACTIVITY", "Встал в очередь на активность" )
+		A.OnRoleResults( p )
+		TraceAcc( "ACTIVITY", "Отправлен выбор роли" )
 		return
 	end
 	local text = QuestionText( info )
