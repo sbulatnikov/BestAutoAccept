@@ -272,4 +272,32 @@ ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 903 } )
 AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
 common.GetStateManagedAddons = originalManaged
 
+-- Реальная последовательность: после SendData сервер присылает новый observer ID.
+common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
+local beforeObserver = #RELOADS
+local beforeAnswers = #CALLS
+local otherId = {}
+STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } },
+ endTimeMs = 123456, results = { { playerId = ME.id, clientData = { { name = "roles" } } }, { playerId = otherId } } }
+ev( "EVENT_QUESTION_ADDED", { id = 1000 } )
+assert( #CALLS == beforeAnswers + 1 )
+STATE.question.isObserver = true
+STATE.question.results[ 1 ].clientData[ 1 ].int = 6
+-- Наблюдательский вопрос с другим сроком не подтверждает наш ответ.
+STATE.question.endTimeMs = 999999
+ev( "EVENT_QUESTION_ADDED", { id = 2000 } )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+-- Другой состав при том же сроке также не подходит.
+STATE.question.endTimeMs = 123456
+STATE.question.results[ 2 ].playerId = {}
+ev( "EVENT_QUESTION_ADDED", { id = 2001 } )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+STATE.question.results[ 2 ].playerId = otherId
+ev( "EVENT_QUESTION_ADDED", { id = 1001 } )
+AdvanceDelay( 499 ) assert( #RELOADS == beforeObserver )
+AdvanceDelay( 1 )
+assert( #RELOADS == beforeObserver + 1 and RELOADS[ #RELOADS ] == "LFG" )
+assert( #CALLS == beforeAnswers + 1, "наблюдательскому вопросу отправлен лишний ответ" )
+common.GetStateManagedAddons = originalManaged
+
 print( "\nALL OK" )

@@ -571,6 +571,17 @@ function A.CancelRoleClose()
 	roleAnswer = nil
 end
 
+-- После ответа сервер заменяет вопрос наблюдательской копией с новым ID.
+-- Связываем её по точному сроку окончания и составу участников, а не по соседству ID.
+local function RoleParticipants( info )
+	local ids = {}
+	for _, result in pairs( type( info.results ) == "table" and info.results or {} ) do
+		if result.playerId ~= nil then ids[ #ids + 1 ] = tostring( result.playerId ) end
+	end
+	table.sort( ids )
+	return table.concat( ids, ":" )
+end
+
 local function RoleConfirmed( info, mask )
 	for _, result in pairs( type( info.results ) == "table" and info.results or {} ) do
 		if result.playerId == avatar.GetId() then
@@ -616,12 +627,25 @@ function A.OnRoleResults( p )
 end
 
 function A.OnQuestionAdded( p )
-	A.CancelRoleClose()
 	-- Ожидаем: вопрос могли уже закрыть — GetInfo возвращает nil
 	local info = questionLib.GetInfo( p.id )
 	if type( info ) ~= "table" then return end
 	BAA.Probe.Question( p.id, info ) --@debug
-	if info.isObserver then return end
+	if info.isObserver then
+		local answer = roleAnswer
+		local custom = type( info.questionData ) == "table" and info.questionData.questionCustomData
+		if answer and BAA.tick - answer.tick <= 5 and type( custom ) == "table"
+			and custom.sysType == "ENUM_QuizQuestionType_CHOICE_ROLES"
+			and answer.endTimeMs ~= nil and info.endTimeMs == answer.endTimeMs
+			and answer.participants ~= "" and RoleParticipants( info ) == answer.participants then
+			BAA.Log( "роль: вопрос заменён наблюдательской копией", answer.id, "->", p.id ) --@debug
+			answer.id = p.id
+			A.OnRoleResults( p )
+		end
+		return
+	end
+	-- Новый интерактивный вопрос отменяет закрытие предыдущего; наблюдательский — нет.
+	A.CancelRoleClose()
 	-- Вопрос с выбором роли. Игра отвечает так же (ClassVotePopup / ClassQuizQuestion):
 	-- SendData( id, { roles = маска } ), маска = сумма 2^роль по выбранным ролям.
 	local custom = type( info.questionData ) == "table" and info.questionData.questionCustomData
@@ -632,7 +656,8 @@ function A.OnQuestionAdded( p )
 		local mask = 0
 		for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
 		BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
-		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick }
+		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
+			participants = RoleParticipants( info ) }
 		questionLib.SendData( p.id, { roles = mask } )
 		A.OnRoleResults( p )
 		TraceAcc( "ACTIVITY", "Отправлен выбор роли" )
