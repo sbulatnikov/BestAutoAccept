@@ -81,3 +81,7 @@ orphans = [f for f in os.listdir(os.path.join(OUT, 'Widgets')) if f.endswith('.x
 print('broken refs:', bad, '| orphan widgets:', orphans)
 n = sum(len(fs) for _, _, fs in os.walk(OUT))
 print('files:', n)
+
+# The panel clones this descriptor, including its static texture.
+import panel_icon
+panel_icon.apply(OUT)
