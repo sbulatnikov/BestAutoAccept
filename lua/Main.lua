@@ -71,7 +71,6 @@ local OTHER_REACTIONS = {
 
 local function OnSecond()
 	BAA.tick = BAA.tick + 1
-	UI.OnSecond()
 	A.OnSecond()
 end
 
