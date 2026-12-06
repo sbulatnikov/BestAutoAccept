@@ -30,9 +30,10 @@ assert( W( "BAAWindow" ).visible, "окно не открылось" )
 -- сегменты
 click( "baa_seg", W( "SegFriends" ) )       -- friends off (guild still on)
 assert( not BAA.cfg.react.friends )
-click( "baa_seg", W( "SegGuild" ) )         -- last one: blocked
-assert( BAA.cfg.react.guild, "последний снялся" )
-assert( W( "SegGuild" ).variant == 2 )
+for _ = 1, 2 do
+	click( "baa_seg", W( "SegGuild" ) )
+	assert( BAA.cfg.react.guild and W( "SegGuild" ).variant == 1 )
+end
 click( "baa_seg", W( "SegAll" ) )
 assert( BAA.cfg.react.all and not BAA.cfg.react.guild )
 click( "baa_seg", W( "SegAll" ) )

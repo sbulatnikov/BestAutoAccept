@@ -84,7 +84,6 @@ LIST_FRAME = fr('ListFrame', BG_IN, LINE, 64, 7)
 SEG = {
     'off': fr('SegOff', BG_OFF, BR_CTL), 'offH': fr('SegOffHover', '#2A2430', '#4A3F52'),
     'on': fr('SegOn', SEG_ON, ACC), 'onH': fr('SegOnHover', '#46184D', ACC_B),
-    'blk': fr('SegBlocked', SEG_ON, AMBER),
     'dis': fr('SegDisabled', '#19161C', '#2A2430'),
 }
 # кнопки шапки и мелкие кнопки-иконки
@@ -276,8 +275,6 @@ for i, (nm, label) in enumerate((('SegAll', 'Все'), ('SegFriends', 'Друз�
         {'normal': SEG['off'], 'hover': SEG['offH'], 'pressed': SEG['offH'], 'disabled': SEG['dis'], 'text': t,
          'fmt': '../Texts/Seg.Off.txt', 'fmt_dis': '../Texts/Seg.Dis.txt', 'reaction': 'baa_seg'},
         {'normal': SEG['on'], 'hover': SEG['onH'], 'pressed': SEG['onH'], 'disabled': SEG['dis'], 'text': t,
-         'fmt': '../Texts/Seg.On.txt', 'fmt_dis': '../Texts/Seg.Dis.txt', 'reaction': 'baa_seg'},
-        {'normal': SEG['blk'], 'hover': SEG['blk'], 'pressed': SEG['blk'], 'disabled': SEG['dis'], 'text': t,
          'fmt': '../Texts/Seg.On.txt', 'fmt_dis': '../Texts/Seg.Dis.txt', 'reaction': 'baa_seg'},
     ]
     x = 12 + i * 114

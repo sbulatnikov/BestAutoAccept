@@ -11,12 +11,11 @@ local S, WS = BAA.S, BAA.WS
 local ui = {}
 UI.ui = ui
 UI.view = "main"            -- main | settings
-local blocked = nil         -- сегмент, который нельзя снять: { key, left }
 local editing = {}          -- ["c" или "a" + номер строки] = true, пока поле задержки в фокусе
 local blDirty = true
 
 local SEG_KEYS = { SegAll = "all", SegFriends = "friends", SegGuild = "guild" }
-local VAR_OFF, VAR_ON, VAR_BLOCKED = 0, 1, 2
+local VAR_OFF, VAR_ON = 0, 1
 
 --------------------------------------------------------------------------------
 -- Инициализация
@@ -212,8 +211,7 @@ function UI.Render()
 	for key, w in pairs( ui.segs ) do
 		local disabled = key ~= "all" and r.all
 		Enable( w, not disabled )
-		if blocked and blocked.key == key then SetVariant( w, VAR_BLOCKED )
-		else SetVariant( w, r[ key ] and VAR_ON or VAR_OFF ) end
+		SetVariant( w, r[ key ] and VAR_ON or VAR_OFF )
 	end
 
 	-- команды
@@ -293,16 +291,6 @@ function UI.OnFollow()
 end
 
 --------------------------------------------------------------------------------
--- Таймер
---------------------------------------------------------------------------------
-function UI.OnSecond()
-	if blocked then
-		blocked.left = blocked.left - 1
-		if blocked.left <= 0 then blocked = nil UI.Render() end
-	end
-end
-
---------------------------------------------------------------------------------
 -- Реакции
 --------------------------------------------------------------------------------
 function UI.OnSeg( params )
@@ -321,14 +309,9 @@ function UI.OnSeg( params )
 	else
 		if r.all then return end
 		local other = key == "friends" and "guild" or "friends"
-		if r[ key ] and not r[ other ] then
-			blocked = { key = key, left = 3 }
-			UI.Render()
-			return
-		end
+		if r[ key ] and not r[ other ] then return end
 		r[ key ] = not r[ key ]
 	end
-	blocked = nil
 	UI.Changed()
 end
 
