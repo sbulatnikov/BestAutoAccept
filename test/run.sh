@@ -18,6 +18,8 @@ if [ -z "$LUA" ]; then
 	done
 fi
 [ -n "$LUA" ] || { echo "не найден texlua или luajit (можно указать LUA=<путь>)"; exit 1; }
+
+"$PY" "$HERE/test/aopanel.py" "$LUA"
 rm -rf "$TMP"; mkdir -p "$TMP/release" "$TMP/debug"
 ALLODS_DEBUG=0 "$PY" "$HERE/tools/strip_debug.py" "$HERE/lua" "$TMP/release"
 ALLODS_DEBUG=1 "$PY" "$HERE/tools/strip_debug.py" "$HERE/lua" "$TMP/debug"

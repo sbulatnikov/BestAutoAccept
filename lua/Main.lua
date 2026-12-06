@@ -93,6 +93,61 @@ local function On( ev, fn )
 	common.RegisterEventHandler( fn, ev )
 end
 
+-- AOPanel: подписки ставятся до появления аватара, а кнопка - после готовности UI.
+local panelReady, panelSeen, panelRegistered = false, false, false
+local panelNames = { "UserAddon/AOPanelMod", "UserAddon/AOPanel", "UserAddon/AOPanelModFetish" }
+
+local function PanelLoaded()
+	for _, name in ipairs( panelNames ) do
+		local info = common.GetAddonInfo( name )
+		-- Ожидаем: панель не установлена или выключена - оставляем отдельную кнопку.
+		if info and info.state == ADDON_STATE_LOADED then return true end
+	end
+	return false
+end
+
+local function PanelRegister()
+	if not panelReady then return end
+	common.SendUserModsEvent( "AOPANEL_SEND_ADDON", {
+		name = "BestAutoAccept", sysName = "BestAutoAccept",
+		param = { ptype = "button", size = 22, icon = BAA.W( "AOPanelIcon" ),
+			header = { val = userMods.ToWString( "" ) } }
+	} )
+	panelRegistered = true
+	BAA.Show( BAA.W( "BAAHost" ), false )
+end
+
+local function PanelStart()
+	panelSeen = true
+	PanelRegister() -- повторный START означает, что панель пересоздала свои кнопки
+end
+
+local function PanelState( p )
+	if p.name ~= panelNames[ 1 ] and p.name ~= panelNames[ 2 ] and p.name ~= panelNames[ 3 ] then return end
+	if p.state == ADDON_STATE_LOADED then
+		panelSeen = true
+		if not panelRegistered then PanelRegister() end
+	elseif p.state == ADDON_STATE_UNLOADING or p.state == ADDON_STATE_NOT_LOADED
+		or p.state == ADDON_STATE_NOT_INITED or p.state == ADDON_STATE_RELOADING then
+		panelSeen, panelRegistered = false, false
+		if panelReady then BAA.Show( BAA.W( "BAAHost" ), true ) end
+	end
+end
+
+local function InitPanel()
+	panelReady = true
+	if panelSeen or PanelLoaded() then PanelRegister() end
+end
+
+common.RegisterEventHandler( PanelStart, "AOPANEL_START" )
+common.RegisterEventHandler( PanelState, "EVENT_ADDON_LOAD_STATE_CHANGED" )
+common.RegisterEventHandler( function( p )
+	if panelReady and p.sender == "BestAutoAccept" then UI.ToggleWindow() end
+end, "AOPANEL_BUTTON_LEFT_CLICK" )
+common.RegisterEventHandler( function( p )
+	if panelReady and p.sender == "BestAutoAccept" then UI.OnPause() end
+end, "AOPANEL_BUTTON_RIGHT_CLICK" )
+
 local function Start()
 	if started then return end
 	started = true
@@ -143,6 +198,7 @@ local function Start()
 	UI.Render()
 	BAA.Log( "BestAutoAccept " .. BAA.VERSION .. " загружен" ) --@debug
 	if BAA.DEBUG then BAA.Probe.Report() end --@debug
+	InitPanel()
 end
 
 common.RegisterEventHandler( Start, "EVENT_AVATAR_CREATED" )

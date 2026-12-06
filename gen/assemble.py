@@ -53,6 +53,10 @@ open(os.path.join(OUT, 'AddonDesc.(UIAddon).xdb'), 'w', encoding='utf-8').write(
 # имя аддона в игре — всегда с версией: «BestAutoAccept v<версия>»
 open(os.path.join(OUT, 'Texts', 'AddonName.txt'), 'wb').write(b'\xff\xfe' + ('BestAutoAccept v' + VERSION).encode('utf-16-le'))
 
+# Иконка должна существовать до проверки ссылок и имён виджетов.
+import panel_icon
+panel_icon.apply(OUT)
+
 # проверка ссылок
 bad = 0
 for root, _, files in os.walk(OUT):
