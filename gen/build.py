@@ -195,7 +195,7 @@ def F(name, f, color, alignx='left', **kw):
 
 
 # ------------------------------------------------------------------ виджеты
-W_, H_ = 360, 544           # окно (макет)
+W_, H_ = 360, 574           # окно (макет)
 WW, WH = P(W_), P(H_)
 HDR = 40
 
@@ -281,10 +281,10 @@ for i, (nm, label) in enumerate((('SegAll', 'Все'), ('SegFriends', 'Друз�
     seg_children.append(X.button(nm, PL(P(x), Y(80), P(108), P(28)), vs, force_pointing=None))
 
 X.panel('Line1', PL(P(12), Y(121), P(336), 1), back=LINE_TEX, transparent=True)
-X.panel('Line2', PL(P(12), Y(325), P(336), 1), back=LINE_TEX, transparent=True)
+X.panel('Line2', PL(P(12), Y(355), P(336), 1), back=LINE_TEX, transparent=True)
 tv('CmdTitle', P(12), Y(134), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
 X.panel('CdHead', PL(P(298), Y(136), P(16), P(16)), back=CLOCK_IC, pointing=None)
-tv('AccTitle', P(12), Y(338), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
+tv('AccTitle', P(12), Y(368), P(200), P(20), '../Texts/SectTitle.txt', transparent=False, pointing=None)
 
 # строки команд (общие файлы детей, строки отличаются только Y)
 RH = P(30)
@@ -317,9 +317,12 @@ X.panel('CdBox', PL(P(264), (RH - BH) // 2, BW, BH), back=FIELD,
         children=['CdFocus.(WidgetPanel).xdb', 'CdMinus.(WidgetButton).xdb', 'CdSep1.(WidgetPanel).xdb', 'CdEdit.(WidgetEditLine).xdb',
                   'CdUnit.(WidgetTextView).xdb', 'CdSep2.(WidgetPanel).xdb', 'CdPlus.(WidgetButton).xdb'],
         wheel=('baa_cd_up', 'baa_cd_down'), pointing=None)
+tv('AutoRaidLabel', P(24), Y(192), P(190), RH, '../Texts/RowName.txt', transparent=False, pointing=None)
+X.button('AutoRaidSwitch', PL(P(220), Y(192) + (RH - 20) // 2, 40, 20),
+         [dict(v, reaction='baa_auto_raid') for v in sw_vars])
 cmd_rows = []
 for i in range(5):
-    cmd_rows.append(X.panel('CmdRow%d' % (i + 1), PL(0, Y(162 + 30 * i), WW, RH),
+    cmd_rows.append(X.panel('CmdRow%d' % (i + 1), PL(0, Y(162 if i == 0 else 192 + 30 * i), WW, RH),
                             children=['CmdChip.(WidgetPanel).xdb', 'CmdName.(WidgetTextView).xdb', 'CmdSwitch.(WidgetButton).xdb',
                                       'CdBox.(WidgetPanel).xdb'], pick_children=True))
 
@@ -343,12 +346,13 @@ for i in range(len(ACC_KEYS)):
     kids = ['AccIcon.(WidgetPanel).xdb', 'AccName.(WidgetTextView).xdb', 'AccSwitch.(WidgetButton).xdb']
     if i in ACC_WITH_CD:
         kids = ['AccIcon.(WidgetPanel).xdb', 'AccNameCd.(WidgetTextView).xdb', 'AccCdBox.(WidgetPanel).xdb', 'AccSwitch.(WidgetButton).xdb']
-    acc_rows.append(X.panel('AccRow%d' % (i + 1), PL(0, Y(366 + 28 * i), WW, AH), children=kids, pick_children=True))
+    acc_rows.append(X.panel('AccRow%d' % (i + 1), PL(0, Y(396 + 28 * i), WW, AH), children=kids, pick_children=True))
 
 X.panel('MainPage', PL(0, P(HDR), WW, WH - P(HDR)),
         children=['WhoTitle.(WidgetTextView).xdb'] + seg_children + ['Line1.(WidgetPanel).xdb', 'CmdTitle.(WidgetTextView).xdb',
                                                                       'CdHead.(WidgetPanel).xdb'] + cmd_rows +
-        ['Line2.(WidgetPanel).xdb', 'AccTitle.(WidgetTextView).xdb'] + acc_rows, pick_children=True)
+        ['AutoRaidLabel.(WidgetTextView).xdb', 'AutoRaidSwitch.(WidgetButton).xdb',
+         'Line2.(WidgetPanel).xdb', 'AccTitle.(WidgetTextView).xdb'] + acc_rows, pick_children=True)
 
 # --- страница настроек: чёрный список
 F('BlCount', F_SMALL, TXT_OFF, 'right')

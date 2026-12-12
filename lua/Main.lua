@@ -50,6 +50,7 @@ local CLICKS = {
 	baa_pause = UI.OnPause,
 	baa_seg = UI.OnSeg,
 	baa_cmd_switch = UI.OnCmdSwitch,
+	baa_auto_raid = UI.OnAutoRaid,
 	baa_cd_minus = UI.OnCdMinus,
 	baa_cd_plus = UI.OnCdPlus,
 	baa_acc_switch = UI.OnAccSwitch,
