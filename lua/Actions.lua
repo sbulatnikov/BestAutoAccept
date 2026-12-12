@@ -80,6 +80,17 @@ end
 --------------------------------------------------------------------------------
 A.pendingRaidInvite = nil   -- { name, t }: пригласить, когда группа станет отрядом
 
+local function AutoRaidEnabled()
+	return BAA.cfg.autoRaid and BAA.cfg.cmds.invite.on and not BAA.cfg.paused
+end
+
+local function CreateRaidFor( name )
+	if not AutoRaidEnabled() then return TraceWarn( "++", "Группа полная" ) end
+	A.pendingRaidInvite = { name = name, t = BAA.tick }
+	raid.Create()
+	TraceCmd( "++", "Группа полная — создаю отряд для " .. name )
+end
+
 local CMD = {}
 
 CMD.invite = function( p, name )
@@ -97,11 +108,7 @@ CMD.invite = function( p, name )
 	elseif k == "party" then
 		if not group.IsLeader() then return TraceWarn( "++", "Не пригласил " .. name .. ": приглашать может лидер группы" ) end
 		if GroupCount() >= GROUP_SIZE then
-			-- группа полная: превращаем в отряд, приглашаем после превращения
-			A.pendingRaidInvite = { name = name, t = BAA.tick }
-			raid.Create()
-			TraceCmd( "++", "Группа полная — создаю отряд для " .. name )
-			return
+			return CreateRaidFor( name )
 		end
 		group.InviteByName( WS( name ) )
 	else
@@ -236,7 +243,7 @@ function A.CancelDisabled()
 		common.CancelDelayedCall( readyWait )
 		readyWait = nil
 	end
-	if BAA.cfg.paused then A.pendingRaidInvite = nil end
+	if not AutoRaidEnabled() then A.pendingRaidInvite, A.lastInvite = nil, nil end
 end
 
 -- Превращение группы подтверждается состоянием игры; до подтверждения продолжаем ждать.
@@ -271,9 +278,10 @@ function A.OnGroupInviteFailed( p )
 	local last = A.lastInvite
 	if not last or BAA.tick - last.t > 5 then return end
 	if reason == "ENUM_GROUP_INVITE_FAILED_FULL_GROUP" and group.IsLeader() and not raid.IsExist() then
-		A.pendingRaidInvite = { name = last.name, t = BAA.tick }
-		raid.Create()
-		return
+		-- Ожидаем: отказ мог прийти для другого приглашения. Игнорируем его.
+		if name ~= "" and BAA.Lower( name ) ~= BAA.Lower( last.name ) then return end
+		A.lastInvite = nil
+		return CreateRaidFor( last.name )
 	end
 	TraceWarn( "++", "Не пригласил " .. ( name ~= "" and name or last.name ) .. ": " .. ( INVITE_FAILED_TEXT[ reason ] or reason ) )
 end
