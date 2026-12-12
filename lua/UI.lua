@@ -36,6 +36,8 @@ function UI.Init()
 	ui.gear = W( "HdrGear" ); ui.gearIcon = W( "HdrGearIcon" )
 	ui.pause = W( "HdrPause" ); ui.pauseIcon = W( "HdrPauseIcon" )
 	ui.segs = { all = W( "SegAll" ), friends = W( "SegFriends" ), guild = W( "SegGuild" ) }
+	ui.autoRaid = W( "AutoRaidSwitch" )
+	SetText( W( "AutoRaidLabel" ), "Автосоздание отряда" )
 	ui.cmds = {}
 	for i, c in ipairs( BAA.CMDS ) do
 		local row = W( "CmdRow" .. i )
@@ -215,6 +217,7 @@ function UI.Render()
 	end
 
 	-- команды
+	SetVariant( ui.autoRaid, cfg.autoRaid and 1 or 0 )
 	for i, c in ipairs( BAA.CMDS ) do
 		local st, row = cfg.cmds[ c.k ], ui.cmds[ i ]
 		SetVariant( row.switch, st.on and 1 or 0 )
@@ -317,6 +320,11 @@ end
 
 local function CmdIndex( params )
 	return params.widget and RowIndex( params.widget, "CmdRow" )
+end
+
+function UI.OnAutoRaid()
+	BAA.cfg.autoRaid = not BAA.cfg.autoRaid
+	UI.Changed()
 end
 
 function UI.OnCmdSwitch( params )

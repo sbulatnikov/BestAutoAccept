@@ -117,10 +117,36 @@ STATE.units = { { o = "Арагорн" } }
 whisper( "Арагорн", ">>", { senderId = { o = "Арагорн" } } )
 assert( W( "FollowPrompt" ).visible )
 click( "baa_follow", W( "FollowButton" ) )
-STATE.members = { "Я", "a", "b", "c", "d", "e" }
-NOW = NOW + 60000
-whisper( "Арагорн", "++" )
-ev( "EVENT_SECOND_TIMER" )
+do
+	local switch = W( "AutoRaidSwitch" )
+	local full = { name = WS( "Арагорн" ), sysReason = "ENUM_GROUP_INVITE_FAILED_FULL_GROUP" }
+	local n = #CALLS
+	assert( BAA.cfg.autoRaid == false and switch.variant == 0 )
+	STATE.members = { "Я", "a", "b", "c", "d" }
+	whisper( "Арагорн", "++" )
+	assert( CALLS[ n + 1 ] == "group.InviteByName Арагорн" )
+	STATE.members[ 6 ] = "e"
+	ev( "EVENT_GROUP_INVITE_FAILED", full )
+	whisper( "Арагорн", "++" )
+	ev( "EVENT_SECOND_TIMER" )
+	assert( #CALLS == n + 1 and STATE.kind == "party" and not BAA.Act.pendingRaidInvite )
+	click( "baa_auto_raid", switch )
+	BAA.Cfg.Load()
+	assert( BAA.cfg.autoRaid and switch.variant == 1 )
+	whisper( "Арагорн", "++" )
+	assert( CALLS[ n + 2 ] == "raid.Create" )
+	ev( "EVENT_SECOND_TIMER" )
+	assert( CALLS[ n + 3 ] == "raid.InviteByName Арагорн" )
+	STATE.kind, STATE.members[ 6 ] = "party", nil
+	whisper( "Арагорн", "++" )
+	ev( "EVENT_GROUP_INVITE_FAILED", full )
+	assert( CALLS[ n + 5 ] == "raid.Create" )
+	click( "baa_auto_raid", switch )
+	ev( "EVENT_SECOND_TIMER" )
+	assert( #CALLS == n + 5 and not BAA.Act.pendingRaidInvite )
+	whisper( "Арагорн", "++" )
+	assert( CALLS[ n + 6 ] == "raid.InviteByName Арагорн" )
+end
 whisper( "Арагорн", "++", { chatType = 1 } ) -- не личка
 BAA.cfg.paused = true; NOW = NOW + 60000; whisper( "Арагорн", "??" ); BAA.cfg.paused = false
 
