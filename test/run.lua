@@ -327,4 +327,24 @@ assert( #RELOADS == beforeObserver + 1 and RELOADS[ #RELOADS ] == "LFG" )
 assert( #CALLS == beforeAnswers + 1, "наблюдательскому вопросу отправлен лишний ответ" )
 common.GetStateManagedAddons = originalManaged
 
+-- При проверке Зарубы описание может исчезнуть раньше события выхода из очереди.
+if BAA.DEBUG then
+	local saved, savedFile = matchMaking, BAA.File
+	local messages = {}
+	BAA.File = function( text ) messages[ #messages + 1 ] = text end
+	matchMaking = {
+		IsEventIdExist = function( id ) return id == 42 end,
+		GetEventInfo = function( id )
+			assert( id == 42 )
+			return { name = "Заруба 3х3", resourceId = 77, eventTypeInfo = { isRatingShuffle = true } }
+		end,
+	}
+	local count = #CALLS
+	ev( "EVENT_MATCH_MAKING_EVENT_QUEUE_ADDED", { eventId = 42 } )
+	assert( messages[ #messages ]:find( "isRatingShuffle=true", 1, true ) )
+	ev( "EVENT_MATCH_MAKING_EVENT_QUEUE_REMOVED", { eventId = 43 } )
+	assert( #CALLS == count )
+	matchMaking, BAA.File = saved, savedFile
+end
+
 print( "\nALL OK" )

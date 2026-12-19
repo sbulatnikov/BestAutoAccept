@@ -12,6 +12,7 @@ local function Val( v )
 	if t == "string" or t == "number" or t == "boolean" or t == "nil" then return tostring( v ) end
 	if t == "userdata" then
 		local api = apitype( v )
+		if api == "ValuedText" then return userMods.FromWString( v:ToWString() ) end
 		if api == "WString" then return "W\"" .. userMods.FromWString( v ) .. "\"" end
 		if api == "ValuedObjectLua" then
 			return "ValuedObject type=" .. tostring( v:GetType() ) .. " text=" .. BAA.S( v:GetText() )
@@ -39,8 +40,21 @@ end
 
 function Probe.Question( id, info )
 	if not BAA.DEBUG then return end
-	BAA.File( "вопрос type=" .. tostring( info.type ) )
+	BAA.File( "вопрос id=" .. tostring( id ) .. " type=" .. tostring( info.type ) )
 	Probe.Dump( info, "  " )
+end
+
+local function Battle( id )
+	-- Ожидаем: к моменту выхода из очереди описание уже удалено — останется ID события.
+	if not matchMaking.IsEventIdExist( id ) then return end
+	local info = matchMaking.GetEventInfo( id )
+	-- Ожидаем: клиент может не дать описание или внутреннее поле типа — не угадываем режим.
+	if type( info ) ~= "table" then return end
+	local kind = info.eventTypeInfo
+	local shuffle
+	if type( kind ) == "table" then shuffle = kind.isRatingShuffle end
+	BAA.File( "сражение " .. Val( info.name ) .. " resourceId=" .. Val( info.resourceId )
+		.. " isRatingShuffle=" .. tostring( shuffle ) )
 end
 
 function Probe.Event( name )
@@ -48,6 +62,7 @@ function Probe.Event( name )
 		if not BAA.DEBUG then return end
 		BAA.File( "событие " .. name )
 		Probe.Dump( p, "  " )
+		if p.eventId and name:find( "^EVENT_MATCH_MAKING_" ) then Battle( p.eventId ) end
 	end
 end
 
@@ -56,7 +71,7 @@ function Probe.QuestionResults( p )
 	if not BAA.DEBUG then return end
 	local info = questionLib.GetInfo( p.id or p.questionId )
 	if type( info ) ~= "table" then return end
-	BAA.File( "ответы на вопрос:" )
+	BAA.File( "ответы на вопрос id=" .. tostring( p.id or p.questionId ) )
 	Probe.Dump( info.results or {}, "  " )
 	BAA.File( "lfgLib.GetRoles:" )
 	Probe.Dump( lfgLib.GetRoles() or {}, "  " )
@@ -64,6 +79,8 @@ end
 
 -- События, которые печатаются в отладочной сборке
 Probe.EVENTS = {
+	"EVENT_QUESTION_REMOVED", "EVENT_LFG_VOTE_TERMINATE",
+	"EVENT_MATCH_MAKING_EVENT_QUEUE_ADDED", "EVENT_MATCH_MAKING_EVENT_QUEUE_REMOVED",
 	"EVENT_PASSANGER_STATE_CHANGED",
 	"EVENT_LFG_VOTE", "EVENT_TELEPORT_OFFER_REQUEST", "EVENT_MATCH_MAKING_EVENT_TELEPORT_REQUEST",
 	"EVENT_RESURRECT_REQUESTED", "EVENT_GROUP_INVITE", "EVENT_RAID_INVITE", "EVENT_TAKE_ON_HANDS_REQUEST",
