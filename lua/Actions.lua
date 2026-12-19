@@ -645,6 +645,26 @@ local function Confirmed( info, mask )
 	return false
 end
 
+-- При одиночной заявке опрос может исчезнуть без таблицы results.
+-- Закрываем только окно, для которого мы уже отправили роли. Ответ не повторяем.
+local function PendingSolo()
+	return roleAnswer and roleAnswer.solo and not roleClose and BAA.tick - roleAnswer.tick <= 5
+end
+
+function A.OnLfgJoin( p )
+	if PendingSolo() and p.destination then
+		BAA.Log( "роль: подана одиночная заявка", roleAnswer.id ) --@debug
+		ScheduleLfgClose()
+	end
+end
+
+function A.OnQuestionRemoved( p )
+	if PendingSolo() and roleAnswer.id == p.id then
+		BAA.Log( "роль: снят одиночный вопрос", p.id ) --@debug
+		ScheduleLfgClose()
+	end
+end
+
 function A.OnRoleResults( p )
 	local answer = roleAnswer
 	if not answer or p.id ~= answer.id then return end
@@ -695,6 +715,7 @@ function A.OnQuestionAdded( p )
 		for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
 		BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
 		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
+			solo = not group.IsExist() and not raid.IsExist(),
 			participants = Participants( info ) }
 		questionLib.SendData( p.id, { roles = mask } )
 		A.OnRoleResults( p )

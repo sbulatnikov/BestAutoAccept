@@ -383,6 +383,48 @@ assert( #CALLS == answers and #RELOADS == base + 4 )
 STATE.questions = nil
 common.GetStateManagedAddons = originalManaged
 
+-- Одиночный вход: заявка уже в очереди, результатов голосования нет.
+do
+	local oldKind, before = STATE.kind, #RELOADS
+	STATE.kind = "none"
+	common.GetStateManagedAddons = function() return { { name = "LFG", state = 3 } } end
+	local function Solo( id )
+		STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } } }
+		ev( "EVENT_QUESTION_ADDED", { id = id } )
+	end
+	Solo( 1300 )
+	local sent = #CALLS
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 1, "заявка подана без results, окно роли осталось" )
+	assert( #CALLS == sent )
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 1 )
+	Solo( 1301 )
+	STATE.question = nil
+	ev( "EVENT_QUESTION_REMOVED", { id = 1301 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 2 )
+	Solo( 1302 )
+	ev( "EVENT_QUESTION_REMOVED", { id = 999 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 2 )
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	STATE.question = {}
+	ev( "EVENT_QUESTION_ADDED", { id = 1303 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 2 )
+	STATE.kind = "party"
+	Solo( 1304 )
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	AdvanceDelay( 500 )
+	assert( #RELOADS == before + 2 )
+	ev( "EVENT_LFG_VOTE_TERMINATE" )
+	STATE.kind = oldKind
+	common.GetStateManagedAddons = originalManaged
+end
+
 -- Настоящий обработчик ПКМ и повторное создание копии иконки панелью.
 do
 	local slot = W( "TestSlot" )
