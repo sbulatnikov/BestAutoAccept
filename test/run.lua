@@ -327,6 +327,91 @@ assert( #RELOADS == beforeObserver + 1 and RELOADS[ #RELOADS ] == "LFG" )
 assert( #CALLS == beforeAnswers + 1, "наблюдательскому вопросу отправлен лишний ответ" )
 common.GetStateManagedAddons = originalManaged
 
+-- Подтверждение на шестом тике с новым ID раньше игнорировалось.
+common.GetStateManagedAddons = function()
+	return { { name = "LFG", state = 3 }, { name = "ContextUniMessageBox", state = 3 } }
+end
+local base = #RELOADS
+STATE.question.isObserver = false
+STATE.question.results[ 1 ].clientData[ 1 ].int = nil
+ev( "EVENT_QUESTION_ADDED", { id = 1010 } )
+for i = 1, 6 do ev( "EVENT_SECOND_TIMER" ) end
+STATE.question.isObserver = true
+STATE.question.results[ 1 ].clientData[ 1 ].int = 6
+STATE.questions = { [ 0 ] = 1011 }
+ev( "EVENT_QUESTION_ADDED", { id = 1011 } )
+AdvanceDelay( 500 )
+assert( #RELOADS == base + 2 )
+assert( RELOADS[ base + 1 ] ~= RELOADS[ base + 2 ] )
+STATE.questions = nil
+base = base + 1
+ev( "EVENT_LFG_VOTE", { initiator = WS( "Арагорн" ) } )
+AdvanceDelay( 500 )
+assert( #RELOADS == base + 2 and RELOADS[ #RELOADS ] == "LFG" )
+ev( "EVENT_LFG_VOTE", { initiator = WS( "Арагорн" ) } )
+ev( "EVENT_LFG_VOTE_TERMINATE" )
+AdvanceDelay( 500 )
+assert( #RELOADS == base + 2 )
+local function Queue()
+	STATE.question = { clientData = { { name = "event" } } }
+	STATE.questions = { [ 0 ] = 1100 }
+	ev( "EVENT_QUESTION_ADDED", { id = 1100 } )
+end
+Queue()
+AdvanceDelay( 499 ) assert( #RELOADS == base + 2 )
+AdvanceDelay( 1 ) assert( #RELOADS == base + 3 and RELOADS[ #RELOADS ] == "ContextUniMessageBox" )
+Queue()
+STATE.question = nil
+AdvanceDelay( 500 )
+Queue()
+STATE.questions[ 1 ] = 1111
+AdvanceDelay( 500 )
+Queue()
+STATE.question = {}
+ev( "EVENT_QUESTION_ADDED", { id = 1112 } )
+AdvanceDelay( 500 )
+assert( #RELOADS == base + 3, "закрыли другой вопрос" )
+STATE.question = { endTimeMs = 70000, clientData = { { name = "event" } }, results = { { playerId = ME.id } } }
+ev( "EVENT_QUESTION_ADDED", { id = 1200 } )
+STATE.questions = { [ 0 ] = 1201 }
+STATE.question.isObserver = true
+STATE.question.results[ 1 ].clientData = { { name = "choice", int = 1 } }
+local answers = #CALLS
+ev( "EVENT_QUESTION_ADDED", { id = 1201 } )
+AdvanceDelay( 500 )
+assert( #CALLS == answers and #RELOADS == base + 4 )
+STATE.questions = nil
+common.GetStateManagedAddons = originalManaged
+
+-- Настоящий обработчик ПКМ и повторное создание копии иконки панелью.
+do
+	local slot = W( "TestSlot" )
+	local icon = W( "TestIcon" )
+	slot.visible = true
+	slot.IsValid = function() return true end
+	slot.GetChildUnchecked = function() return icon end
+	local main = { GetChildUnchecked = function() return slot end }
+	common.GetAddonMainForm = function() return { GetChildUnchecked = function() return main end } end
+	common.SendUserModsEvent = function() end
+	ev( "AOPANEL_START" )
+	assert( not W( "BAAHost" ).visible and icon.tex == W( "BAAIcon" ).tex )
+	ev( "AOPANEL_BUTTON_RIGHT_CLICK", { sender = "BestAutoAccept" } )
+	assert( BAA.cfg.paused and icon.tex == "tex:MAIN_PAUSE" )
+	slot.visible = false
+	ev( "EVENT_WIDGET_SHOW_CHANGED", { widget = slot } )
+	assert( W( "BAAHost" ).visible )
+	slot.IsValid = function() return false end
+	slot = W( "RecreatedSlot" )
+	slot.visible = true
+	slot.IsValid = function() return true end
+	slot.GetChildUnchecked = function() return icon end
+	icon = W( "NewTestIcon" )
+	ev( "EVENT_SECOND_TIMER" )
+	assert( not W( "BAAHost" ).visible and icon.tex == "tex:MAIN_PAUSE" )
+	ev( "AOPANEL_BUTTON_RIGHT_CLICK", { sender = "BestAutoAccept" } )
+	assert( not BAA.cfg.paused and icon.tex == W( "BAAIcon" ).tex )
+end
+
 -- При проверке Зарубы описание может исчезнуть раньше события выхода из очереди.
 if BAA.DEBUG then
 	local saved, savedFile = matchMaking, BAA.File
