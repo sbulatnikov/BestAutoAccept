@@ -39,10 +39,11 @@ local function CanManageRaid()
 end
 
 -- Участник нашего формирования: { uniqueId, name } по UniqueId или нику
-local function FindMember( uid, name )
+local function FindMember( uid, name, objectId )
 	local low = BAA.Lower( name or "" )
 	local function match( m )
 		if not m then return false end
+		if objectId then return m.id == objectId end
 		if uid and m.uniqueId and m.uniqueId == uid then return true end
 		return BAA.Lower( S( m.name ) ) == low
 	end
@@ -241,7 +242,39 @@ function A.OnChatMessage( p )
 	end )
 end
 
+-- У приглашений без ID новый запрос того же типа заменяет старый.
+local replies = {}
+local function CancelReply( key )
+	local pending = replies[ key ]
+	if pending then
+		common.CancelDelayedCall( pending.call )
+		replies[ key ] = nil
+	end
+end
+
+local function Reply( key, kind, left, allowed, send )
+	CancelReply( key )
+	if BAA.cfg.paused or not BAA.cfg.acc[ kind ] or not allowed() then return end
+	local ms = BAA.cfg.accCd[ kind ] * 1000
+	if left then
+		if left <= 0 then return end
+		ms = math.min( ms, math.max( 0, left - 1000 ) )
+	end
+	if ms == 0 then return send() end
+	local start = common.GetAbsTimeMs()
+	local pending = { kind = kind, allowed = allowed }
+	replies[ key ] = pending
+	pending.call = common.DelayedCall( ms, function()
+		replies[ key ] = nil
+		if left and common.GetAbsTimeMs() - start >= left then return end
+		if not BAA.cfg.paused and BAA.cfg.acc[ kind ] and allowed() then send() end
+	end )
+end
+
 function A.CancelDisabled()
+	for key, pending in pairs( replies ) do
+		if BAA.cfg.paused or not BAA.cfg.acc[ pending.kind ] or not pending.allowed() then CancelReply( key ) end
+	end
 	if BAA.cfg.paused then CancelBoxClose() end
 	if BAA.cfg.paused or not BAA.cfg.acc.activity then A.CancelRoleClose() end
 	for key, w in pairs( waiting ) do
@@ -326,37 +359,31 @@ local function Check( k, name, unitId )
 	return ok
 end
 
-function A.OnGroupInvite( p )
+local function Invite( p, lib, title )
 	CancelBoxClose()
 	local name = S( p.inviterName )
-	if not Check( "group", name ) then return end
-	local info = group.GetInviteInfo()
-	-- Ожидаем: приглашение могли уже отозвать — тогда invited = false
-	if info and info.invited then
-		group.Accept()
-		TraceAcc( "GROUP", "Принял приглашение в группу от " .. name )
-	end
+	Reply( "invite", "group", nil, function() return Check( "group", name ) end, function()
+		local info = lib.GetInviteInfo()
+		-- Ожидаем: приглашение могли отозвать или заменить — проверяем отправителя.
+		if not info or not info.invited or S( info.inviterName ) ~= name then return end
+		lib.Accept()
+		TraceAcc( "GROUP", "Принял приглашение в " .. title .. " от " .. name )
+	end )
 end
 
-function A.OnRaidInvite( p )
-	CancelBoxClose()
-	local name = S( p.inviterName )
-	if not Check( "group", name ) then return end
-	local info = raid.GetInviteInfo()
-	-- Ожидаем: приглашение могли уже отозвать — тогда invited = false
-	if info and info.invited then
-		raid.Accept()
-		TraceAcc( "GROUP", "Принял приглашение в отряд от " .. name )
-	end
-end
+function A.OnGroupInvite( p ) Invite( p, group, "группу" ) end
+function A.OnRaidInvite( p ) Invite( p, raid, "отряд" ) end
 
 function A.OnResurrect( p )
 	CancelBoxClose()
 	local name = S( p.resurrecterName )
-	if not Check( "res", name, p.unitId ) then return end
-	avatar.ResurrectReply( true )
-	TraceAcc( "RES", "Принял воскрешение от " .. name )
+	Reply( "res", "res", p.timeOutMs, function() return Check( "res", name, p.unitId ) end, function()
+		avatar.ResurrectReply( true )
+		TraceAcc( "RES", "Принял воскрешение от " .. name )
+	end )
 end
+
+function A.OnResurrectRejected() CancelReply( "res" ) end
 
 -- Проверка готовности: отвечаем «готов» сразу или через заданную задержку
 
@@ -479,24 +506,39 @@ function A.OnLfgVote( p )
 	CancelBoxClose()
 	A.CancelRoleClose()
 	local name = S( p.initiator )
-	if not Check( "activity", name ) then return end
-	local roles = AvailableRoles()
-	if #roles == 0 then return end
-	-- При досрочном завершении голосования EVENT_LFG_VOTE_TERMINATE отменит таймер.
-	ScheduleLfgClose()
-	lfgLib.VoteYes( roles )
-	TraceAcc( "ACTIVITY", "Принял приглашение в активность от " .. name )
+	local left = p.endTimeMs and ( tonumber( p.endTimeMs ) - mission.GetWorldTimeMs() )
+	Reply( "vote", "activity", left, function() return Check( "activity", name ) end, function()
+		local roles = AvailableRoles()
+		if #roles == 0 then return end
+		ScheduleLfgClose()
+		lfgLib.VoteYes( roles )
+		TraceAcc( "ACTIVITY", "Принял приглашение в активность от " .. name )
+	end )
 end
 
--- Одногруппник зовёт телепортироваться с ним
+function A.OnVoteEnd()
+	CancelReply( "vote" )
+	A.CancelRoleClose()
+end
+
+local function FromPlayer( name, id )
+	if name == "" then return BAA.cfg.react.all end
+	return BAA.Filter.Allowed( name, id )
+end
+
 function A.OnTeleportOffer( p )
 	CancelBoxClose()
 	local id = p.requesterId
-	-- Ожидаем: одногруппник мог уйти из видимости — имени нет, фильтр не пропустит
+	-- Ожидаем: призывающий вне видимости — проверяем состав формирования.
 	local name = ( id and object.IsExist( id ) ) and S( object.GetName( id ) ) or ""
-	if not Check( "activity", name, id ) then return end
-	avatar.TeleportOfferReply( true )
-	TraceAcc( "ACTIVITY", "Принял телепорт от " .. name )
+	if name == "" and id then
+		local member = FindMember( nil, nil, id )
+		if member then name = S( member.name ) end
+	end
+	Reply( "summon", "summon", p.timeoutMs, function() return FromPlayer( name, id ) end, function()
+		avatar.TeleportOfferReply( true )
+		TraceAcc( "SUMMON", "Принял призыв " .. name )
+	end )
 end
 
 -- Очередь инстанс-ивентов: функция ответа закрыта с 16.0 — отвечаем, только если она есть
@@ -659,6 +701,7 @@ function A.OnLfgJoin( p )
 end
 
 function A.OnQuestionRemoved( p )
+	CancelReply( p.id )
 	if PendingSolo() and roleAnswer.id == p.id then
 		BAA.Log( "роль: снят одиночный вопрос", p.id ) --@debug
 		ScheduleLfgClose()
@@ -704,48 +747,53 @@ function A.OnQuestionAdded( p )
 	end
 	-- Новый интерактивный вопрос отменяет закрытие предыдущего; наблюдательский — нет.
 	A.CancelRoleClose()
-	-- Вопрос с выбором роли. Игра отвечает так же (ClassVotePopup / ClassQuizQuestion):
-	-- SendData( id, { roles = маска } ), маска = сумма 2^роль по выбранным ролям.
 	local custom = type( info.questionData ) == "table" and info.questionData.questionCustomData
-	if type( custom ) == "table" and tostring( custom.sysType ) == "ENUM_QuizQuestionType_CHOICE_ROLES" then
-		if not AccOn( "activity" ) then return end
-		local roles = AvailableRoles()
-		if #roles == 0 then return end
-		local mask = 0
-		for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
-		BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
-		roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
-			solo = not group.IsExist() and not raid.IsExist(),
-			participants = Participants( info ) }
-		questionLib.SendData( p.id, { roles = mask } )
-		A.OnRoleResults( p )
-		TraceAcc( "ACTIVITY", "Отправлен выбор роли" )
-		return
-	end
 	if type( custom ) == "table" and custom.sysType == "ENUM_QuizQuestionType_VOTE_KICK" then return end
+	local rolesQuestion = type( custom ) == "table" and tostring( custom.sysType ) == "ENUM_QuizQuestionType_CHOICE_ROLES"
 	local text = QuestionText( info )
 	local caster = FindCaster( info ) or ""
-	local kind = nil
-	if HasWord( text, CARRY_WORDS ) then kind = "carry"
+	local kind
+	if rolesQuestion then kind = "activity"
+	elseif HasWord( text, { "переместиться к призывающему", "teleport to the summoner" } ) then kind = "summon"
+	elseif HasWord( text, CARRY_WORDS ) then kind = "carry"
 	elseif HasWord( text, VEHICLE_WORDS ) then kind = "vehicle"
 	elseif HasWord( text, QUEUE_WORDS ) or IsActivityQuestion( info ) then kind = "activity" end
 	if not kind then return end
-	BAA.Log( "вопрос:", kind, "от", caster ~= "" and caster or "?" ) --@debug
-	if kind == "activity" then
-		if not AccOn( "activity" ) then return end
-	else
-		if caster == "" then
-			-- не знаем, кто зовёт: принимаем, только если реагируем на всех
-			if not ( AccOn( kind ) and BAA.cfg.react.all ) then return end
-		elseif not Check( kind, caster ) then
+	Reply( p.id, kind, info.remainingTimeMs, function()
+		return kind == "activity" or FromPlayer( caster )
+	end, function()
+		local current = questionLib.GetInfo( p.id )
+		-- Ожидаем: вопрос закрыли, заменили или игрок уже ответил вручную.
+		if not current or current.isObserver or current.endTimeMs ~= info.endTimeMs then return end
+		if current.remainingTimeMs and current.remainingTimeMs <= 0 then return end
+		for _, result in pairs( current.results or {} ) do
+			if result.playerId == avatar.GetId() then
+				for _, value in pairs( result.clientData or {} ) do
+					if value.int ~= nil and ( S( value.name ) == "choice" or S( value.name ) == "roles" ) then return end
+				end
+			end
+		end
+		if rolesQuestion then
+			local roles = AvailableRoles()
+			if #roles == 0 then return end
+			local mask = 0
+			for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
+			BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
+			roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
+				solo = not group.IsExist() and not raid.IsExist(),
+				participants = Participants( info ) }
+			questionLib.SendData( p.id, { roles = mask } )
+			A.OnRoleResults( p )
+			TraceAcc( "ACTIVITY", "Отправлен выбор роли" )
 			return
 		end
-	end
-	ScheduleBoxClose( p.id, kind, { kind = kind, tick = BAA.tick, endTimeMs = info.endTimeMs,
-		participants = Participants( info ) } )
-	questionLib.SendData( p.id, { choice = 1 } )
-	local who = caster ~= "" and caster or ""
-	if kind == "vehicle" then TraceAcc( "VEHICLE", who ~= "" and ( "Сел в транспорт " .. who ) or "Сел в транспорт" )
-	elseif kind == "carry" then TraceAcc( "CARRY", who ~= "" and ( "На ручках у " .. who ) or "На ручках!" )
-	else TraceAcc( "ACTIVITY", "Принял приглашение в активность" ) end
+		ScheduleBoxClose( p.id, kind, { kind = kind, tick = BAA.tick, endTimeMs = info.endTimeMs,
+			participants = Participants( info ) } )
+		questionLib.SendData( p.id, { choice = 1 } )
+		local who = caster
+		if kind == "vehicle" then TraceAcc( "VEHICLE", who ~= "" and ( "Сел в транспорт " .. who ) or "Сел в транспорт" )
+		elseif kind == "carry" then TraceAcc( "CARRY", who ~= "" and ( "На ручках у " .. who ) or "На ручках!" )
+		elseif kind == "summon" then TraceAcc( "SUMMON", "Принял призыв " .. who )
+		else TraceAcc( "ACTIVITY", "Принял приглашение в активность" ) end
+	end )
 end
