@@ -474,4 +474,57 @@ if BAA.DEBUG then
 	matchMaking, BAA.File = saved, savedFile
 end
 
+-- Отдельные задержки и повторная проверка запроса перед ответом.
+do
+	local cfg = BAA.cfg
+	cfg.paused, cfg.react.all = false, true
+	for i, item in ipairs( BAA.ACCS ) do
+		cfg.acc[ item.k ] = true
+		local box = BAA.Child( W( "AccRow" .. i ), "CdBox" )
+		cfg.accCd[ item.k ] = 0
+		click( "baa_cd_plus", BAA.Child( box, "CdPlus" ) )
+		assert( cfg.accCd[ item.k ] == 5 )
+	end
+	cfg.acc.activity = false
+	local n = #CALLS
+	local exists = object.IsExist
+	object.IsExist = function() return false end
+	local offer = { requesterId = {}, timeoutMs = 30000 }
+	ev( "EVENT_TELEPORT_OFFER_REQUEST", offer )
+	AdvanceDelay( 4999 ) assert( #CALLS == n )
+	AdvanceDelay( 1 ) assert( CALLS[ n + 1 ] == "avatar.TeleportOfferReply true" )
+	cfg.react.all = false
+	ev( "EVENT_TELEPORT_OFFER_REQUEST", offer )
+	AdvanceDelay( 5000 ) assert( #CALLS == n + 1 )
+	object.IsExist = exists
+	cfg.react.all = true
+	ev( "EVENT_TELEPORT_OFFER_REQUEST", offer )
+	cfg.acc.summon = false
+	BAA.Act.CancelDisabled()
+	cfg.acc.summon = true
+	AdvanceDelay( 5000 ) assert( #CALLS == n + 1 )
+	STATE.question = { questionData = { questionCustomData = { text = WS( "Желаете переместиться к призывающему?" ) } }, remainingTimeMs = 3000 }
+	ev( "EVENT_QUESTION_ADDED", { id = 320 } )
+	AdvanceDelay( 1999 ) assert( #CALLS == n + 1 )
+	AdvanceDelay( 1 ) assert( CALLS[ n + 2 ] == "questionLib.SendData 1" )
+	STATE.question = { questionData = { text = WS( "На руки" ) } }
+	ev( "EVENT_QUESTION_ADDED", { id = 321 } )
+	ev( "EVENT_QUESTION_REMOVED", { id = 321 } )
+	STATE.question = { questionData = { text = WS( "В транспорт" ) } }
+	ev( "EVENT_QUESTION_ADDED", { id = 322 } )
+	STATE.question.results = { { playerId = ME.id, clientData = { { name = "choice", int = 2 } } } }
+	ev( "EVENT_GROUP_INVITE", { inviterName = WS( "Луноликая" ) } )
+	STATE.inviter = "Другой"
+	ev( "EVENT_RESURRECT_REQUESTED", { resurrecterName = WS( "Луноликая" ), timeOutMs = 10000 } )
+	ev( "EVENT_RESURRECT_REJECTED" )
+	AdvanceDelay( 5000 ) assert( #CALLS == n + 2 )
+	STATE.inviter = "Луноликая"
+	ev( "EVENT_RAID_INVITE", { inviterName = WS( "Луноликая" ) } )
+	AdvanceDelay( 5000 ) assert( CALLS[ n + 3 ] == "raid.Accept" )
+	cfg.acc.activity = true
+	ev( "EVENT_LFG_VOTE", { initiator = WS( "Луноликая" ) } )
+	ev( "EVENT_LFG_VOTE_TERMINATE" )
+	AdvanceDelay( 5000 ) assert( #CALLS == n + 3 )
+end
+
 print( "\nALL OK" )

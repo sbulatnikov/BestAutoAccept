@@ -119,7 +119,7 @@ group = {
 	StartReadyCheck = function() LOG( "group.StartReadyCheck" ) end,
 	GetReadyCheckInfo = function() return STATE.ready end,
 	ReportReadyCheck = function( b ) LOG( "group.ReportReadyCheck", b ) end,
-	GetInviteInfo = function() return { invited = true } end,
+	GetInviteInfo = function() return { invited = true, inviterName = WSt( STATE.inviter or "Луноликая" ) } end,
 	Accept = function() LOG( "group.Accept" ) end,
 }
 raid = {
@@ -133,7 +133,7 @@ raid = {
 	GetReadyCheckInfo = function() return STATE.ready end,
 	ReportReadyCheck = function( b ) LOG( "raid.ReportReadyCheck", b ) end,
 	Create = function() LOG( "raid.Create" ) STATE.kind = "raid" end,
-	GetInviteInfo = function() return { invited = true } end,
+	GetInviteInfo = function() return { invited = true, inviterName = WSt( STATE.inviter or "Луноликая" ) } end,
 	Accept = function() LOG( "raid.Accept" ) end,
 }
 social = {

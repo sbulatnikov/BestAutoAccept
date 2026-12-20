@@ -147,6 +147,7 @@ ICON_PATHS = {
                 ['M4.6 8.9L6.4 6.6h2.2l0.8 1.2h1.6l0.9 1.6l-1.4 2.6h-3.4z']),
     'carry': (['M4.5 9V5a1 1 0 0 1 2 0v3.5M6.5 8V3.5a1 1 0 0 1 2 0V8M8.5 8V4.5a1 1 0 0 1 2 0V8.5M10.5 8.5V6a1 1 0 0 1 2 0v4c0 2.5-1.8 4.5-4.3 4.5H7.5c-1.5 0-2.4-.6-3.3-1.6L2 10.5a1 1 0 0 1 1.5-1.3L4.5 10'], 1.5),
     'res': (['M8 1v14M6 3.5h4M3.5 6.5h9M5.5 10.5l5 2'], 1.6),
+    'summon': (['M6 3a5 6 0 1 1 0 10M1 8h9M7 5l3 3-3 3'], 1.5),
     'ready': (['M2 8a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M5.2 8.3l2 2 3.7-4.2'], 1.6),
 }
 
@@ -166,7 +167,7 @@ def icon_tex(name, kind, color, key=None, size=32):
     return X.stretch(name, img)
 
 
-ACC_KEYS = ['group', 'activity', 'vehicle', 'carry', 'res', 'ready']
+ACC_KEYS = ['group', 'activity', 'vehicle', 'carry', 'res', 'ready', 'summon']
 for k in ACC_KEYS:
     icon_tex('Acc_%s_On' % k, k, ACC_I, 'ACC_%s_ON' % k.upper())
     icon_tex('Acc_%s_Off' % k, k, TXT_DIS, 'ACC_%s_OFF' % k.upper())
@@ -195,7 +196,7 @@ def F(name, f, color, alignx='left', **kw):
 
 
 # ------------------------------------------------------------------ виджеты
-W_, H_ = 360, 574           # окно (макет)
+W_, H_ = 360, 602           # окно (макет)
 WW, WH = P(W_), P(H_)
 HDR = 40
 
@@ -300,7 +301,8 @@ sw_vars = [
     {'normal': SW['off'], 'hover': SW['offH'], 'pressed': SW['offH'], 'reaction': 'baa_cmd_switch', 'push': 0},
     {'normal': SW['on'], 'hover': SW['onH'], 'pressed': SW['onH'], 'reaction': 'baa_cmd_switch', 'push': 0},
 ]
-X.button('CmdSwitch', PL(P(220), (RH - 20) // 2, 40, 20), sw_vars)
+SW_X, CD_X = P(220), P(264)
+X.button('CmdSwitch', PL(SW_X, (RH - 20) // 2, 40, 20), sw_vars)
 BW = P(84); BH = P(24); SB = 26
 icon_panel('CdMinusIcon', (SB - 12) // 2, (BH - 12) // 2, 12, MINUS_IC)
 icon_panel('CdPlusIcon', (SB - 12) // 2, (BH - 12) // 2, 12, PLUS_IC)
@@ -313,12 +315,12 @@ X.editline('CdEdit', PL(SB + 8, 0, 26, BH), '../Texts/CdEdit.txt', CURSOR, SELEC
            focus='baa_cd_focus', filter_alias='INTEGER')
 tv('CdUnit', SB + 38, 0, 12, BH, '../Texts/CdUnit.txt')
 X.panel('CdFocus', PL(0, 0, BW, BH), back=FIELD_FOCUS, transparent=True, visible=False)
-X.panel('CdBox', PL(P(264), (RH - BH) // 2, BW, BH), back=FIELD,
+X.panel('CdBox', PL(CD_X, (RH - BH) // 2, BW, BH), back=FIELD,
         children=['CdFocus.(WidgetPanel).xdb', 'CdMinus.(WidgetButton).xdb', 'CdSep1.(WidgetPanel).xdb', 'CdEdit.(WidgetEditLine).xdb',
                   'CdUnit.(WidgetTextView).xdb', 'CdSep2.(WidgetPanel).xdb', 'CdPlus.(WidgetButton).xdb'],
         wheel=('baa_cd_up', 'baa_cd_down'), pointing=None)
 tv('AutoRaidLabel', P(24), Y(192), P(190), RH, '../Texts/RowName.txt', transparent=False, pointing=None)
-X.button('AutoRaidSwitch', PL(P(220), Y(192) + (RH - 20) // 2, 40, 20),
+X.button('AutoRaidSwitch', PL(SW_X, Y(192) + (RH - 20) // 2, 40, 20),
          [dict(v, reaction='baa_auto_raid') for v in sw_vars])
 cmd_rows = []
 for i in range(5):
@@ -330,22 +332,17 @@ for i in range(5):
 AH = P(28)
 X.panel('AccIcon', PL(P(12), (AH - P(16)) // 2, P(16), P(16)), back='Textures/Acc_group_On.Stretch.(WidgetLayerSimpleTexture).xdb',
         pointing=None)
-tv('AccName', P(38), 0, P(260), AH, '../Texts/RowName.txt', transparent=False, pointing=None)
+tv('AccName', P(38), 0, SW_X - P(44), AH, '../Texts/RowName.txt', transparent=False, pointing=None)
 acc_sw = [dict(v, reaction='baa_acc_switch') for v in sw_vars]
-X.button('AccSwitch', PL(WW - P(12) - 40, (AH - 20) // 2, 40, 20), acc_sw)
-# строка с задержкой ответа (проверка готовности): то же поле, что у команд, слева от переключателя
-ACC_CD_X = WW - P(12) - 40 - P(10) - BW
-tv('AccName', P(38), 0, ACC_CD_X - P(38) - P(6), AH, '../Texts/RowName.txt', transparent=False, pointing=None, fname='AccNameCd')
-X.panel('CdBox', PL(ACC_CD_X, (AH - BH) // 2, BW, BH), back=FIELD,
+X.button('AccSwitch', PL(SW_X, (AH - 20) // 2, 40, 20), acc_sw)
+X.panel('CdBox', PL(CD_X, (AH - BH) // 2, BW, BH), back=FIELD,
         children=['CdFocus.(WidgetPanel).xdb', 'CdMinus.(WidgetButton).xdb', 'CdSep1.(WidgetPanel).xdb', 'CdEdit.(WidgetEditLine).xdb',
                   'CdUnit.(WidgetTextView).xdb', 'CdSep2.(WidgetPanel).xdb', 'CdPlus.(WidgetButton).xdb'],
         wheel=('baa_cd_up', 'baa_cd_down'), pointing=None, fname='AccCdBox')
-ACC_WITH_CD = {5}
 acc_rows = []
 for i in range(len(ACC_KEYS)):
-    kids = ['AccIcon.(WidgetPanel).xdb', 'AccName.(WidgetTextView).xdb', 'AccSwitch.(WidgetButton).xdb']
-    if i in ACC_WITH_CD:
-        kids = ['AccIcon.(WidgetPanel).xdb', 'AccNameCd.(WidgetTextView).xdb', 'AccCdBox.(WidgetPanel).xdb', 'AccSwitch.(WidgetButton).xdb']
+    kids = ['AccIcon.(WidgetPanel).xdb', 'AccName.(WidgetTextView).xdb', 'AccSwitch.(WidgetButton).xdb',
+            'AccCdBox.(WidgetPanel).xdb']
     acc_rows.append(X.panel('AccRow%d' % (i + 1), PL(0, Y(396 + 28 * i), WW, AH), children=kids, pick_children=True))
 
 X.panel('MainPage', PL(0, P(HDR), WW, WH - P(HDR)),

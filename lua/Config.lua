@@ -23,18 +23,20 @@ BAA.CMDS = {
 }
 
 BAA.ACCS = {
-	{ k = "group", icon = "GROUP", label = "Приглашение в группу/отряд",
-		tip = "Сразу принимать приглашение в группу или отряд" },
-	{ k = "activity", icon = "ACTIVITY", label = "Приглашение в активность",
-		tip = "Сразу принимать приглашение в активность" },
-	{ k = "vehicle", icon = "VEHICLE", label = "Транспорт",
-		tip = "Сразу садиться в транспорт игрока или к нему на мотоцикл" },
-	{ k = "carry", icon = "CARRY", label = "На ручки!",
-		tip = "Сразу соглашаться, когда игрок предлагает взять вас на руки" },
-	{ k = "res", icon = "RES", label = "Воскрешение",
-		tip = "Сразу принимать воскрешение от игрока" },
-	{ k = "ready", icon = "READY", label = "Проверка готовности", cd = 0,
-		tip = "Отвечать «готов» на проверку готовности, которую начал игрок. Справа — задержка ответа" },
+	{ k = "group", icon = "GROUP", label = "В пати", cd = 0,
+		tip = "Принимать приглашения в группу или отряд" },
+	{ k = "activity", icon = "ACTIVITY", label = "В активность", cd = 0,
+		tip = "Принимать приглашения в активность и подтверждать выбор роли" },
+	{ k = "vehicle", icon = "VEHICLE", label = "В транспорт", cd = 0,
+		tip = "Садиться в транспорт игрока или к нему на мотоцикл" },
+	{ k = "carry", icon = "CARRY", label = "На ручки!", cd = 0,
+		tip = "Соглашаться, когда игрок предлагает взять вас на руки" },
+	{ k = "res", icon = "RES", label = "Воскрешение", cd = 0,
+		tip = "Принимать воскрешение от игрока" },
+	{ k = "ready", icon = "READY", label = "Готовность", cd = 0,
+		tip = "Отвечать «готов» на проверку готовности" },
+	{ k = "summon", icon = "SUMMON", label = "Призыв", cd = 0,
+		tip = "Перемещаться к призывающему. Если имя неизвестно, работает только в режиме «Все»" },
 }
 
 BAA.CMD_BY_CODE = {}
@@ -85,6 +87,8 @@ end
 function Cfg.Load()
 	local g = ReadSection()
 	local c = type( g.baa ) == "table" and g.baa or {}
+	-- До 0.10.13 телепорт зависел от переключателя активности.
+	if type( c.acc ) == "table" and c.acc.summon == nil then c.acc.summon = c.acc.activity end
 	Merge( c, Defaults() )
 	-- починка: «на кого реагируем» не может быть пустым
 	if not c.react.all and not c.react.friends and not c.react.guild then c.react.friends = true end
