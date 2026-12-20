@@ -73,6 +73,7 @@ local OTHER_REACTIONS = {
 local function OnSecond()
 	BAA.tick = BAA.tick + 1
 	A.OnSecond()
+	UI.CheckPanel()
 end
 
 local function OnSlash( p )
@@ -107,6 +108,50 @@ local function PanelLoaded()
 	return false
 end
 
+-- Панель копирует дескриптор и пересоздаёт контейнер при изменении настроек.
+-- При снятой галочке Show контейнер скрыт или с самого входа отсутствует.
+local panelSlot
+local function WatchSlot( slot )
+	if panelSlot and panelSlot:IsValid() then
+		if slot and panelSlot:GetInstanceId() == slot:GetInstanceId() then return end
+		panelSlot:SetOnShowNotification( false )
+	end
+	panelSlot = slot
+	if slot then slot:SetOnShowNotification( true ) end
+end
+
+local function SyncPanel()
+	if not panelRegistered then return end
+	for _, name in ipairs( panelNames ) do
+		local form = common.GetAddonMainForm( name )
+		-- Ожидаем: другая версия панели или форма ещё не создана — проверим снова на секундном событии.
+		local main = form and form:GetChildUnchecked( "MainPanel", false )
+		if main then
+			local slot = main:GetChildUnchecked( "BestAutoAccept", false )
+			WatchSlot( slot )
+			BAA.Show( BAA.W( "BAAHost" ), not slot or not slot:IsVisible() )
+			if slot then
+				BAA.SetTex( slot:GetChildUnchecked( "BestAutoAccepticon", false ), UI.panelIcon )
+			end
+			return
+		end
+	end
+	WatchSlot( nil )
+	local info = common.GetAddonInfo( "UserAddon/AOPanelModFetish" )
+	BAA.Show( BAA.W( "BAAHost" ), info and info.state == ADDON_STATE_LOADED or false )
+end
+UI.SyncPanel = SyncPanel
+
+-- Пересоздание кнопки не всегда сопровождается событием видимости старого виджета.
+function UI.CheckPanel()
+	if panelRegistered and ( not panelSlot or not panelSlot:IsValid() ) then SyncPanel() end
+end
+
+common.RegisterEventHandler( function( p )
+	if panelSlot and panelSlot:IsValid() and p.widget and p.widget:IsValid()
+		and p.widget:GetInstanceId() == panelSlot:GetInstanceId() then SyncPanel() end
+end, "EVENT_WIDGET_SHOW_CHANGED" )
+
 local function PanelRegister()
 	if not panelReady then return end
 	common.SendUserModsEvent( "AOPANEL_SEND_ADDON", {
@@ -115,7 +160,7 @@ local function PanelRegister()
 			header = { val = userMods.ToWString( "" ) } }
 	} )
 	panelRegistered = true
-	BAA.Show( BAA.W( "BAAHost" ), false )
+	SyncPanel()
 end
 
 local function PanelStart()
@@ -124,6 +169,11 @@ local function PanelStart()
 end
 
 local function PanelState( p )
+	if p.name == "UserAddon/BestAutoAccept" and ( p.state == ADDON_STATE_UNLOADING or p.state == ADDON_STATE_RELOADING ) then
+		panelRegistered = false
+		WatchSlot( nil )
+		return
+	end
 	if p.name ~= panelNames[ 1 ] and p.name ~= panelNames[ 2 ] and p.name ~= panelNames[ 3 ] then return end
 	if p.state == ADDON_STATE_LOADED then
 		panelSeen = true
@@ -131,6 +181,7 @@ local function PanelState( p )
 	elseif p.state == ADDON_STATE_UNLOADING or p.state == ADDON_STATE_NOT_LOADED
 		or p.state == ADDON_STATE_NOT_INITED or p.state == ADDON_STATE_RELOADING then
 		panelSeen, panelRegistered = false, false
+		WatchSlot( nil )
 		if panelReady then BAA.Show( BAA.W( "BAAHost" ), true ) end
 	end
 end
@@ -182,6 +233,8 @@ local function Start()
 	On( "EVENT_READY_CHECK_STARTED", A.OnReadyCheckStarted )
 	On( "EVENT_READY_CHECK_ENDED", A.OnReadyCheckEnded )
 	On( "EVENT_LFG_VOTE", A.OnLfgVote )
+	On( "EVENT_LFG_JOIN", A.OnLfgJoin )
+	On( "EVENT_QUESTION_REMOVED", A.OnQuestionRemoved )
 	On( "EVENT_TELEPORT_OFFER_REQUEST", A.OnTeleportOffer )
 	On( "EVENT_MATCH_MAKING_EVENT_TELEPORT_REQUEST", A.OnMatchTeleport )
 	On( "EVENT_QUESTION_ADDED", A.OnQuestionAdded )

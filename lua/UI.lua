@@ -118,6 +118,10 @@ local function RenderButton()
 	else v, icon = 1, "MAIN_PART" end
 	SetVariant( ui.button, v )
 	SetTex( ui.icon, icon )
+	if UI.panelIcon ~= icon then
+		UI.panelIcon = icon
+		UI.SyncPanel()
+	end
 	Show( ui.bar, v == 1 )
 	if v == 1 and ui.barFill then
 		local pl = ui.barFill:GetPlacementPlain()

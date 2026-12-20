@@ -153,6 +153,7 @@ lfgLib = { GetRoles = function() return { [ 0 ] = 0, 1, 2 } end, VoteYes = funct
 	IsRoleAvailable = function( role ) if role == 1 then return nil end return { success = role ~= 0 } end }
 questionLib = {
 	GetInfo = function( id ) return STATE.question end,
+	GetQuestions = function() return STATE.questions or {} end,
 	SendData = function( id, t ) LOG( "questionLib.SendData", t.choice or ( "roles=" .. tostring( t.roles ) ) ) end,
 }
 CHAT_TYPE_WHISPER = 7
