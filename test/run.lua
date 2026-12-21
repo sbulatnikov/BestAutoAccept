@@ -4,7 +4,7 @@
 local ROOT = arg and arg[ 1 ] or "."
 local L = ( arg and arg[ 2 ] or ( ROOT .. "/lua" ) ) .. "/"
 dofile( ROOT .. "/test/mock.lua" )
-for _, f in ipairs( { "LibDnD", "Util", "Config", "Filter", "Probe", "Actions", "UI", "Main" } ) do
+for _, f in ipairs( { "LibDnD", "Util", "Config", "Filter", "Probe", "Actions", "UI", "RoleOutline", "Main" } ) do
 	local fh = io.open( L .. f .. ".lua" )
 	if fh then fh:close() dofile( L .. f .. ".lua" ) end
 end
@@ -433,7 +433,7 @@ do
 	slot.IsValid = function() return true end
 	slot.GetChildUnchecked = function() return icon end
 	local main = { GetChildUnchecked = function() return slot end }
-	common.GetAddonMainForm = function() return { GetChildUnchecked = function() return main end } end
+	common.GetAddonMainForm = function( name ) return name ~= "LFG" and { GetChildUnchecked = function() return main end } end
 	common.SendUserModsEvent = function() end
 	ev( "AOPANEL_START" )
 	assert( not W( "BAAHost" ).visible and icon.tex == W( "BAAIcon" ).tex )
@@ -527,4 +527,5 @@ do
 	AdvanceDelay( 5000 ) assert( #CALLS == n + 3 )
 end
 
+dofile( ROOT .. "/test/role_outline.lua" )
 print( "\nALL OK" )

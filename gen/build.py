@@ -417,7 +417,18 @@ tv('FollowText', P(12), 0, TW - P(12) - P(96) - P(14), P(44), '../Texts/ToastTex
 X.panel('FollowPrompt', PL(0, P(120 + 42 * 3), TW, P(44), 'WIDGET_ALIGN_CENTER'), back=TOAST_FRAME,
         children=['FollowText.(WidgetTextView).xdb', 'FollowButton.(WidgetButton).xdb'], pick_children=True, visible=False, priority=951)
 
-X.form('BestAutoAccept', ['BAAWindow.(WidgetPanel).xdb', 'BAAHost.(WidgetPanel).xdb', 'FollowPrompt.(WidgetPanel).xdb'])
+# От края к центру: три пикселя свечения, два контура, прозрачный центр.
+outline = T.blank(32, 32)
+outline[...] = T.hex2rgba(ACC, 0)
+distance = T.sdf_rrect(32, 32, 3, 3, 29, 29, (6, 6, 6, 6))
+outline[..., 3] = (T.cov(distance) + 0.36 * (T.cov(distance - 1) - T.cov(distance))
+                   + 0.16 * (T.cov(distance - 2) - T.cov(distance - 1))
+                   + 0.05 * (T.cov(distance - 3) - T.cov(distance - 2))
+                   - T.cov(distance + 2))
+X.panel("BAARoleOutline", PL(0, 0, 42, 42), back=X.frame("BAARoleOutline", outline, 10),
+        transparent=True, visible=False, priority=850)
+
+X.form('BestAutoAccept', ['BAARoleOutline.(WidgetPanel).xdb', 'BAAWindow.(WidgetPanel).xdb', 'BAAHost.(WidgetPanel).xdb', 'FollowPrompt.(WidgetPanel).xdb'])
 
 # --- описание аддона
 X.text_file('AddonName', 'BestAutoAccept')
