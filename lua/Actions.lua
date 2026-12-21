@@ -406,7 +406,8 @@ end
 -- Событие закрытия SCRIPT_FORCE_CLOSE_MESSAGE_BOX пользовательский аддон послать не может (common.SendEvent
 -- из пользовательского аддона доходит только до пользовательских), поэтому перезагружаем аддон окон сообщений.
 -- Вместе с этим окном закрываются и остальные открытые окна сообщений игры.
-local function ReloadWindow( name )
+local function ReloadMessageBox()
+	local name = "ContextUniMessageBox"
 	local list = common.GetStateManagedAddons()
 	-- Ожидаем: модуль интерфейса может быть выгружен или недоступен для перезагрузки.
 	for _, addon in pairs( type( list ) == "table" and list or {} ) do
@@ -429,14 +430,39 @@ local function ScheduleBoxClose( id, kind, answer )
 		for _, other in pairs( questionLib.GetQuestions() ) do
 			if other ~= id then return end
 		end
-		ReloadWindow( "ContextUniMessageBox" )
+		ReloadMessageBox()
 	end )
 end
 
+local function VotePopup()
+	local form = common.GetAddonMainForm( "LFG" )
+	-- Ожидаем: форма может быть недоступна — оставляем окна игры как есть.
+	if form then return form:GetChildUnchecked( "VotePopup", false ) end
+end
+
+local function VotePopupId()
+	local popup = VotePopup()
+	return popup and popup:GetId()
+end
+
 local function ScheduleLfgClose()
+	local answer = roleAnswer
+	local popupId
+	if answer then popupId = answer.popupId else popupId = VotePopupId() end
 	roleClose = common.DelayedCall( 500, function()
 		roleClose, roleAnswer = nil, nil
-		if AccOn( "activity" ) then ReloadWindow( "LFG" ) end
+		if not popupId or not AccOn( "activity" ) then return end
+		-- Ожидаем: новый опрос или пересоздание интерфейса — чужой выбор не скрываем.
+		for _, id in pairs( questionLib.GetQuestions() ) do
+			if not answer or ( id ~= answer.id and id ~= answer.originalId ) then
+				local info = questionLib.GetInfo( id )
+				if info and not info.isObserver then return end
+			end
+		end
+		local current = VotePopup()
+		if not current or current:GetId() ~= popupId or not current:IsVisibleEx() then return end
+		current:Show( false )
+		BAA.Log( "роль: скрыт VotePopup", popupId ) --@debug
 	end )
 end
 
@@ -649,7 +675,7 @@ end
 -- Новое окно LFG закрывает себя только в PressedYes (Assign без объекта).
 -- SendData само по себе оставляет окно и его таймер PressedNo активными.
 -- SCRIPT_ROLES_CHOICE_CLOSE защищённого интерфейса недоступно пользовательскому аддону.
--- Перезагрузка LFG закрывает и прочие его окна.
+-- Скрываем только VotePopup. Show(false) не гарантирует отмену штатного таймера.
 -- После ответа сервер заменяет вопрос наблюдательской копией с новым ID.
 -- Связываем её по точному сроку окончания и составу участников, а не по соседству ID.
 local function Participants( info )
@@ -721,7 +747,7 @@ function A.OnRoleResults( p )
 		ScheduleBoxClose( p.id, "activity" )
 	end
 	if roleClose then return end
-	BAA.Log( "роль: ответ подтверждён, ожидаю закрытие LFG", p.id ) --@debug
+	BAA.Log( "роль: ответ подтверждён, ожидаю скрытие VotePopup", p.id ) --@debug
 	ScheduleLfgClose()
 end
 
@@ -779,7 +805,8 @@ function A.OnQuestionAdded( p )
 			local mask = 0
 			for _, role in ipairs( roles ) do mask = mask + math.pow( 2, role ) end
 			BAA.Log( "выбор роли: ролей", #roles, "маска", mask ) --@debug
-			roleAnswer = { id = p.id, mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
+			roleAnswer = { id = p.id, originalId = p.id, popupId = VotePopupId(),
+				mask = mask, tick = BAA.tick, endTimeMs = info.endTimeMs,
 				solo = not group.IsExist() and not raid.IsExist(),
 				participants = Participants( info ) }
 			questionLib.SendData( p.id, { roles = mask } )
