@@ -4,7 +4,7 @@
 local ROOT = arg and arg[ 1 ] or "."
 local L = ( arg and arg[ 2 ] or ( ROOT .. "/lua" ) ) .. "/"
 dofile( ROOT .. "/test/mock.lua" )
-for _, f in ipairs( { "LibDnD", "Util", "Config", "Filter", "Probe", "Actions", "UI", "Main" } ) do
+for _, f in ipairs( { "LibDnD", "Util", "Config", "Filter", "Probe", "Actions", "UI", "RoleOutline", "Main" } ) do
 	local fh = io.open( L .. f .. ".lua" )
 	if fh then fh:close() dofile( L .. f .. ".lua" ) end
 end
@@ -267,38 +267,58 @@ whisper( "Арагорн", "++" )
 AdvanceDelay( 1999 ) assert( #CALLS == before )
 AdvanceDelay( 1 ) assert( #CALLS == before + 1, "команда зависит от секундного события" )
 
--- Роли: чужой ответ не закрывает окно; подтверждение своего закрывает только LFG один раз.
+-- Подтверждение своего ответа скрывает только VotePopup, список остаётся открыт.
+local originalForm = common.GetAddonMainForm
+local hidden, popupId, available, visible = 0, 18909, true, true
+local popup = {
+	GetId = function() return popupId end,
+	IsVisibleEx = function() return visible end,
+	Show = function( _, show )
+		assert( show == false and visible )
+		hidden = hidden + 1
+	end,
+}
+local lfg = { GetChildUnchecked = function( _, key, deep )
+	assert( not deep )
+	if key == "VotePopup" then return popup end
+end }
+common.GetAddonMainForm = function( name )
+	if name == "LFG" then return available and lfg end
+	return originalForm( name )
+end
 local originalManaged = common.GetStateManagedAddons
 common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
 local reloadBase = #RELOADS
 STATE.question = { questionData = { questionCustomData = { sysType = "ENUM_QuizQuestionType_CHOICE_ROLES" } }, results = {} }
 ev( "EVENT_QUESTION_ADDED", { id = 901 } )
-AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase and hidden == 0 )
 STATE.question.results = { { playerId = {}, clientData = { { name = "roles", int = 7 } } } }
 ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
-AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase and hidden == 0 )
 STATE.question.results[ 1 ].playerId = ME.id
 STATE.question.results[ 1 ].clientData[ 1 ].int = 2
 ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
-AdvanceDelay( 500 ) assert( #RELOADS == reloadBase )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase and hidden == 0 )
 STATE.question.results[ 1 ].clientData[ 1 ].int = 7
 ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
-AdvanceDelay( 499 ) assert( #RELOADS == reloadBase )
-AdvanceDelay( 1 ) assert( #RELOADS == reloadBase + 1 and RELOADS[ #RELOADS ] == "LFG" )
+AdvanceDelay( 499 ) assert( #RELOADS == reloadBase and hidden == 0 )
+AdvanceDelay( 1 ) assert( #RELOADS == reloadBase and hidden == 1 )
 ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 901 } )
-AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase + 1 )
+AdvanceDelay( 1000 ) assert( #RELOADS == reloadBase and hidden == 1 )
 -- Новый вопрос отменяет закрытие предыдущего.
 ev( "EVENT_QUESTION_ADDED", { id = 902 } )
 STATE.question.results = {}
 ev( "EVENT_QUESTION_ADDED", { id = 903 } )
-AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
--- Выгруженный LFG не перезагружаем.
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase and hidden == 1 )
+-- Если модуль выгружен, не трогаем UI.
+available = false
 common.GetStateManagedAddons = function() return { { name = "LFG", state = 0 } } end
 STATE.question.results = { { playerId = ME.id, clientData = { { name = "roles", int = 7 } } } }
 ev( "EVENT_QUESTION_RESULTS_CHANGED", { id = 903 } )
-AdvanceDelay( 500 ) assert( #RELOADS == reloadBase + 1 )
+AdvanceDelay( 500 ) assert( #RELOADS == reloadBase and hidden == 1 )
 common.GetStateManagedAddons = originalManaged
 
+available = true
 -- Реальная последовательность: после SendData сервер присылает новый observer ID.
 common.GetStateManagedAddons = function() return { { name = "LFG", state = ADDON_STATE_LOADED } } end
 local beforeObserver = #RELOADS
@@ -313,17 +333,17 @@ STATE.question.results[ 1 ].clientData[ 1 ].int = 6
 -- Наблюдательский вопрос с другим сроком не подтверждает наш ответ.
 STATE.question.endTimeMs = 999999
 ev( "EVENT_QUESTION_ADDED", { id = 2000 } )
-AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver and hidden == 1 )
 -- Другой состав при том же сроке также не подходит.
 STATE.question.endTimeMs = 123456
 STATE.question.results[ 2 ].playerId = {}
 ev( "EVENT_QUESTION_ADDED", { id = 2001 } )
-AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver )
+AdvanceDelay( 500 ) assert( #RELOADS == beforeObserver and hidden == 1 )
 STATE.question.results[ 2 ].playerId = otherId
 ev( "EVENT_QUESTION_ADDED", { id = 1001 } )
-AdvanceDelay( 499 ) assert( #RELOADS == beforeObserver )
+AdvanceDelay( 499 ) assert( #RELOADS == beforeObserver and hidden == 1 )
 AdvanceDelay( 1 )
-assert( #RELOADS == beforeObserver + 1 and RELOADS[ #RELOADS ] == "LFG" )
+assert( #RELOADS == beforeObserver and hidden == 2 )
 assert( #CALLS == beforeAnswers + 1, "наблюдательскому вопросу отправлен лишний ответ" )
 common.GetStateManagedAddons = originalManaged
 
@@ -341,25 +361,24 @@ STATE.question.results[ 1 ].clientData[ 1 ].int = 6
 STATE.questions = { [ 0 ] = 1011 }
 ev( "EVENT_QUESTION_ADDED", { id = 1011 } )
 AdvanceDelay( 500 )
-assert( #RELOADS == base + 2 )
-assert( RELOADS[ base + 1 ] ~= RELOADS[ base + 2 ] )
+assert( hidden == 3 and #RELOADS == base + 1 and RELOADS[ base + 1 ] == "ContextUniMessageBox" )
 STATE.questions = nil
-base = base + 1
+base = #RELOADS
 ev( "EVENT_LFG_VOTE", { initiator = WS( "Арагорн" ) } )
 AdvanceDelay( 500 )
-assert( #RELOADS == base + 2 and RELOADS[ #RELOADS ] == "LFG" )
+assert( #RELOADS == base and hidden == 4 )
 ev( "EVENT_LFG_VOTE", { initiator = WS( "Арагорн" ) } )
 ev( "EVENT_LFG_VOTE_TERMINATE" )
 AdvanceDelay( 500 )
-assert( #RELOADS == base + 2 )
+assert( #RELOADS == base and hidden == 4 )
 local function Queue()
 	STATE.question = { clientData = { { name = "event" } } }
 	STATE.questions = { [ 0 ] = 1100 }
 	ev( "EVENT_QUESTION_ADDED", { id = 1100 } )
 end
 Queue()
-AdvanceDelay( 499 ) assert( #RELOADS == base + 2 )
-AdvanceDelay( 1 ) assert( #RELOADS == base + 3 and RELOADS[ #RELOADS ] == "ContextUniMessageBox" )
+AdvanceDelay( 499 ) assert( #RELOADS == base and hidden == 4 )
+AdvanceDelay( 1 ) assert( #RELOADS == base + 1 and RELOADS[ #RELOADS ] == "ContextUniMessageBox" )
 Queue()
 STATE.question = nil
 AdvanceDelay( 500 )
@@ -370,7 +389,7 @@ Queue()
 STATE.question = {}
 ev( "EVENT_QUESTION_ADDED", { id = 1112 } )
 AdvanceDelay( 500 )
-assert( #RELOADS == base + 3, "закрыли другой вопрос" )
+assert( #RELOADS == base + 1, "закрыли другой вопрос" )
 STATE.question = { endTimeMs = 70000, clientData = { { name = "event" } }, results = { { playerId = ME.id } } }
 ev( "EVENT_QUESTION_ADDED", { id = 1200 } )
 STATE.questions = { [ 0 ] = 1201 }
@@ -379,7 +398,7 @@ STATE.question.results[ 1 ].clientData = { { name = "choice", int = 1 } }
 local answers = #CALLS
 ev( "EVENT_QUESTION_ADDED", { id = 1201 } )
 AdvanceDelay( 500 )
-assert( #CALLS == answers and #RELOADS == base + 4 )
+assert( #CALLS == answers and #RELOADS == base + 2 )
 STATE.questions = nil
 common.GetStateManagedAddons = originalManaged
 
@@ -396,34 +415,52 @@ do
 	local sent = #CALLS
 	ev( "EVENT_LFG_JOIN", { destination = 71 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 1, "заявка подана без results, окно роли осталось" )
+	assert( #RELOADS == before and hidden == 5, "заявка подана без results, окно роли осталось" )
 	assert( #CALLS == sent )
 	ev( "EVENT_LFG_JOIN", { destination = 71 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 1 )
+	assert( #RELOADS == before and hidden == 5 )
 	Solo( 1301 )
 	STATE.question = nil
 	ev( "EVENT_QUESTION_REMOVED", { id = 1301 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 2 )
+	assert( #RELOADS == before and hidden == 6 )
 	Solo( 1302 )
 	ev( "EVENT_QUESTION_REMOVED", { id = 999 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 2 )
+	assert( #RELOADS == before and hidden == 6 )
 	ev( "EVENT_LFG_JOIN", { destination = 71 } )
 	STATE.question = {}
 	ev( "EVENT_QUESTION_ADDED", { id = 1303 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 2 )
+	assert( #RELOADS == before and hidden == 6 )
+	Solo( 1305 )
+	popupId = popupId + 1
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	AdvanceDelay( 500 )
+	Solo( 1306 )
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	visible = false
+	AdvanceDelay( 500 )
+	visible = true
+	Solo( 1307 )
+	ev( "EVENT_LFG_JOIN", { destination = 71 } )
+	STATE.questions = { [0] = 8888 }
+	AdvanceDelay( 500 )
+	STATE.questions = nil
+	assert( hidden == 6 and #RELOADS == before )
 	STATE.kind = "party"
 	Solo( 1304 )
 	ev( "EVENT_LFG_JOIN", { destination = 71 } )
 	AdvanceDelay( 500 )
-	assert( #RELOADS == before + 2 )
+	assert( #RELOADS == before and hidden == 6 )
 	ev( "EVENT_LFG_VOTE_TERMINATE" )
 	STATE.kind = oldKind
 	common.GetStateManagedAddons = originalManaged
 end
+
+common.GetAddonMainForm = originalForm
+for _, name in ipairs( RELOADS ) do assert( name ~= "LFG", "перезагрузили весь LFG" ) end
 
 -- Настоящий обработчик ПКМ и повторное создание копии иконки панелью.
 do
@@ -433,7 +470,7 @@ do
 	slot.IsValid = function() return true end
 	slot.GetChildUnchecked = function() return icon end
 	local main = { GetChildUnchecked = function() return slot end }
-	common.GetAddonMainForm = function() return { GetChildUnchecked = function() return main end } end
+	common.GetAddonMainForm = function( name ) return name ~= "LFG" and { GetChildUnchecked = function() return main end } end
 	common.SendUserModsEvent = function() end
 	ev( "AOPANEL_START" )
 	assert( not W( "BAAHost" ).visible and icon.tex == W( "BAAIcon" ).tex )
@@ -527,4 +564,5 @@ do
 	AdvanceDelay( 5000 ) assert( #CALLS == n + 3 )
 end
 
+dofile( ROOT .. "/test/role_outline.lua" )
 print( "\nALL OK" )

@@ -28,6 +28,7 @@ EVENTS, REACTIONS = {}, {}
 local tex = setmetatable( {}, { __index = function( t, k ) return k end } )
 common = {
 	GetAddonInfo = function() return false end,
+	GetAddonMainForm = function() return false end,
 	GetAddonName = function() return "BestAutoAccept" end,
 	RegisterEventHandler = function( f, ev ) local prev = EVENTS[ ev ] EVENTS[ ev ] = prev and function( p ) prev( p ) f( p ) end or f end,
 	RegisterReactionHandler = function( f, r ) REACTIONS[ r ] = f end,

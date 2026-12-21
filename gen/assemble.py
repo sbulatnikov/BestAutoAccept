@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))  # своя копия: репо
 import strip_debug  # noqa: E402  — отладка только в сборке с ALLODS_DEBUG=1
 
 VERSION = re.search(r'BAA\.VERSION = "([^"]+)"', open(os.path.join(ROOT, 'lua', 'Util.lua'), encoding='utf-8').read()).group(1)
-SCRIPTS = ['LibDnD', 'Util', 'Config', 'Filter'] + (['Probe'] if strip_debug.DEBUG else []) + ['Actions', 'UI', 'Main']
+SCRIPTS = ['LibDnD', 'Util', 'Config', 'Filter'] + (['Probe'] if strip_debug.DEBUG else []) + ['Actions', 'UI', 'RoleOutline', 'Main']
 
 shutil.rmtree(OUT, ignore_errors=True)
 subprocess.check_call([sys.executable, os.path.join(HERE, 'build.py'), OUT, os.path.join(ROOT, 'out', 'preview')])

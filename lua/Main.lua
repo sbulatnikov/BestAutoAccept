@@ -254,6 +254,7 @@ local function Start()
 	BAA.Log( "BestAutoAccept " .. BAA.VERSION .. " загружен" ) --@debug
 	if BAA.DEBUG then BAA.Probe.Report() end --@debug
 	InitPanel()
+	BAA.InitRoleOutline()
 end
 
 common.RegisterEventHandler( Start, "EVENT_AVATAR_CREATED" )
